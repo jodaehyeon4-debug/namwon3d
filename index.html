@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>남원 3D 탐험지도 — 입체 모형</title>
 <link rel="icon" href="data:,">
-  <script type="module" crossorigin src="./assets/index-CaH4KAGb.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-D7aI8f5d.css">
+  <script type="module" crossorigin src="./assets/index-BLgmnr0l.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-ROToOgOe.css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -15,6 +15,9 @@
   <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 19 L9 8 L13 14 L16 10 L22 19 Z" fill="#fff"/></svg></span><b>남원 3D 탐험지도</b><span class="grade"><i></i>5~6학년 데이터 탐구</span></div>
   <nav class="chips" id="presets"></nav>
   <div class="right">
+    <div class="seg" id="viewmode" role="group" aria-label="보는 방법">
+      <button data-v="orbit" class="on" title="돌리고 당겨서 둘러보기">🗺️ 둘러보기</button><button data-v="fly" title="새처럼 날아다니기">🕊️ 새처럼</button><button data-v="walk" title="시민처럼 거리 걷기">🚶 걸어서</button>
+    </div>
     <div class="seg" id="quality" role="group" aria-label="품질">
       <button data-q="high" class="on">높음</button><button data-q="light">가벼움</button>
     </div>
@@ -26,6 +29,19 @@
 <aside id="sources" class="card src-panel" hidden></aside>
 <div class="note">입체 모형 · 바탕 항공사진 V-World(국토교통부) · 건물 바닥·높이·쓰임새는 실제 자료 · 창 띠는 표현용</div>
 <div class="stats" id="stats" hidden></div>
+<div class="navhud" id="navhud" hidden></div>
+<div class="navpad" id="navpad" hidden data-mode="fly">
+  <div class="compass" aria-hidden="true"><div id="compass"><b>N</b></div></div>
+  <div class="cross">
+    <button data-k="f" aria-label="앞으로">▲</button>
+    <button data-k="l" aria-label="왼쪽으로">◀</button><button data-k="b" aria-label="뒤로">▼</button><button data-k="r" aria-label="오른쪽으로">▶</button>
+  </div>
+  <div class="updown fly-only"><button data-k="u" aria-label="올라가기">올라가기</button><button data-k="d" aria-label="내려가기">내려가기</button></div>
+  <button class="tgl fly-only" data-a="auto">자동 날기</button>
+  <button class="tgl walk-only" data-a="run">뛰기</button>
+  <button class="legend-btn" data-a="legend">범례 보기</button>
+  <button class="exit" data-a="exit">둘러보기로</button>
+</div>
 <div class="loading" id="loading">모형을 쌓는 중…</div>
 <script src="./config.local.js"></script>
 </body>
