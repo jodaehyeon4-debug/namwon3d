@@ -1,0 +1,55 @@
+/* 빌드된 스타일(assets/) 뒤에 읽는 보완 규칙 */
+@font-face{font-family:Pretendard;font-weight:400;font-display:swap;src:url(fonts/Pretendard-Regular.woff2) format("woff2")}
+@font-face{font-family:Pretendard;font-weight:600;font-display:swap;src:url(fonts/Pretendard-SemiBold.woff2) format("woff2")}
+@font-face{font-family:Pretendard;font-weight:700;font-display:swap;src:url(fonts/Pretendard-Bold.woff2) format("woff2")}
+
+/* '둘러보기'에서는 쓰지 않는 이동 단추가 hidden인데도 보이던 문제 */
+[hidden]{display:none!important}
+.ghost{white-space:nowrap;flex-shrink:0}
+.legend button{min-height:34px}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #1f6f8f;outline-offset:2px}
+
+/* 불러오는 중 */
+.loading{z-index:10;align-content:center;gap:14px;background:linear-gradient(#c9dcea,#dfe9e2);font-weight:600;text-align:center;padding:20px}
+.loading::before{content:"";width:44px;height:44px;border-radius:50%;border:5px solid #ffffffb3;border-top-color:#1f8a7a;animation:spin 1s linear infinite}
+.loading small{font-weight:400;font-size:15px;color:#4c5f69}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.loading::before{animation-duration:4s}}
+
+#btn-legend{display:none}
+
+/* 웨일북: 장소 단추가 가려지지 않게 윗줄을 촘촘하게 */
+@media (max-width:1500px){
+  .bar{gap:10px}
+  .grade{display:none}
+  .bar .chips button{padding:0 9px}
+  #viewmode button,#quality button{padding:0 9px;font-size:15px}
+}
+
+/* 좁은 화면: 윗줄은 두 줄로, 범례는 단추를 눌러 아래에서 펼침 */
+@media (max-width:900px){
+  .bar{height:auto;flex-wrap:wrap;gap:6px 8px;padding:8px;top:8px;left:8px;right:8px}
+  .brand{font-size:17px}
+  .logo{width:30px;height:30px}
+  .right{margin-left:auto}
+  #quality{display:none}
+  .chips{order:3;width:100%;margin:0;gap:6px}
+  .chips .lbl{display:none}
+  .bar .chips button{min-height:40px}
+  .right{order:2}
+  #viewmode button{padding:0 8px;font-size:14px}
+  #btn-src{padding:0 9px}
+  #btn-legend{display:block;position:fixed;left:8px;bottom:calc(12px + env(safe-area-inset-bottom,0px));min-height:46px;padding:0 16px;border-radius:12px;border:1px solid #1f6f8f;background:#fff;color:#135b78;font:700 16px Pretendard,sans-serif;box-shadow:0 2px 10px #00000030;z-index:4;cursor:pointer}
+  .panel{display:none;top:auto;left:8px;right:8px;width:auto;bottom:70px;max-height:56dvh;z-index:3}
+  body.legend-open .panel{display:block!important}
+  .navpad .legend-btn{display:none}
+  .note{display:none}
+  .card{left:8px;right:8px;width:auto;top:auto;bottom:70px;max-height:56dvh;z-index:5}
+  .navpad{bottom:12px;right:8px;gap:6px;padding:8px}
+  .navhud{top:158px;max-width:calc(100vw - 16px);padding:6px 12px;font-size:14px}
+}
+@media (max-width:460px){
+  .right{width:100%;margin:0;justify-content:space-between}
+  .right .seg{flex:1}
+  #viewmode button{flex:1;font-size:15px}
+}

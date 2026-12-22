@@ -7,6 +7,7 @@
 <link rel="icon" href="data:,">
   <script type="module" crossorigin src="./assets/index-BLgmnr0l.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/index-ROToOgOe.css">
+  <link rel="stylesheet" href="./ui.css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -42,7 +43,17 @@
   <button class="legend-btn" data-a="legend">범례 보기</button>
   <button class="exit" data-a="exit">둘러보기로</button>
 </div>
-<div class="loading" id="loading">모형을 쌓는 중…</div>
+<button id="btn-legend" type="button" aria-controls="panel" aria-expanded="false">색·지도 고르기</button>
+<div class="loading" id="loading"><span>남원 모형을 쌓는 중이에요<br><small>처음에는 30초쯤 걸릴 수 있어요</small></span></div>
 <script src="./config.local.js"></script>
+<script>
+// 좁은 화면에서 범례 판을 여닫음
+(() => {
+  const btn = document.getElementById("btn-legend"), body = document.body;
+  const set = on => { body.classList.toggle("legend-open", on); btn.setAttribute("aria-expanded", on); btn.textContent = on ? "닫기" : "색·지도 고르기"; };
+  btn.addEventListener("click", () => set(!body.classList.contains("legend-open")));
+  document.getElementById("c").addEventListener("pointerdown", () => { if (body.classList.contains("legend-open")) set(false); });
+})();
+</script>
 </body>
 </html>
