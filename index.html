@@ -1,59 +1,20 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>남원 3D 탐험지도 — 입체 모형</title>
-<link rel="icon" href="data:,">
-  <script type="module" crossorigin src="./assets/index-BLgmnr0l.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-ROToOgOe.css">
-  <link rel="stylesheet" href="./ui.css">
+<meta charset="utf-8">
+<title>남원 3D 지도</title>
+<meta name="claude:search" content="남원 3D 지도: 실제 지형, 건물 97,009동, 숲, 물길로 만든 남원시 3차원 탐구 지도">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.js"}}</script>
 </head>
 <body>
-<canvas id="c"></canvas>
-<div id="labels" aria-hidden="true"></div>
-<header class="bar">
-  <div class="brand"><span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M2 19 L9 8 L13 14 L16 10 L22 19 Z" fill="#fff"/></svg></span><b>남원 3D 탐험지도</b><span class="grade"><i></i>5~6학년 데이터 탐구</span></div>
-  <nav class="chips" id="presets"></nav>
-  <div class="right">
-    <div class="seg" id="viewmode" role="group" aria-label="보는 방법">
-      <button data-v="orbit" class="on" title="돌리고 당겨서 둘러보기">둘러보기</button><button data-v="fly" title="새처럼 날아다니기">새처럼</button><button data-v="walk" title="시민처럼 거리 걷기">걸어서</button>
-    </div>
-    <div class="seg" id="quality" role="group" aria-label="품질">
-      <button data-q="high" class="on">높음</button><button data-q="light">가벼움</button>
-    </div>
-    <button id="btn-src" class="ghost">출처</button>
-  </div>
-</header>
-<aside id="panel" class="panel" aria-label="레이어"></aside>
-<aside id="card" class="card" hidden></aside>
-<aside id="sources" class="card src-panel" hidden></aside>
-<div class="note">입체 모형 · 바탕 항공사진 V-World(국토교통부) · 건물 바닥·높이·쓰임새는 실제 자료 · 창 띠는 표현용</div>
-<div class="stats" id="stats" hidden></div>
-<div class="navhud" id="navhud" hidden></div>
-<div class="navpad" id="navpad" hidden data-mode="fly">
-  <div class="compass" aria-hidden="true"><div id="compass"><b>N</b></div></div>
-  <div class="cross">
-    <button data-k="f" aria-label="앞으로">▲</button>
-    <button data-k="l" aria-label="왼쪽으로">◀</button><button data-k="b" aria-label="뒤로">▼</button><button data-k="r" aria-label="오른쪽으로">▶</button>
-  </div>
-  <div class="updown fly-only"><button data-k="u" aria-label="올라가기">올라가기</button><button data-k="d" aria-label="내려가기">내려가기</button></div>
-  <button class="tgl fly-only" data-a="auto">자동 날기</button>
-  <button class="tgl walk-only" data-a="run">뛰기</button>
-  <button class="legend-btn" data-a="legend">범례 보기</button>
-  <button class="exit" data-a="exit">둘러보기로</button>
+<canvas id="c" tabindex="0" aria-label="남원 3차원 지도. 끌어서 움직이고 휠로 가까이 가요."></canvas>
+<div id="lab" aria-hidden="true"></div>
+<div id="ui" hidden></div>
+<div id="load" role="status">
+  <div class="ld"><h1>남원 3D 지도</h1><p id="ldt">자료를 받는 중</p><div class="bar"><i id="ldb"></i></div><p class="sm">실제 땅 높이와 위성사진, 건물 97,009동을 펼치고 있어요. 처음에는 40MB쯤 받아요.</p></div>
 </div>
-<button id="btn-legend" type="button" aria-controls="panel" aria-expanded="false">색·지도 고르기</button>
-<div class="loading" id="loading"><span>남원 모형을 쌓는 중이에요<br><small>처음에는 30초쯤 걸릴 수 있어요</small></span></div>
-<script src="./config.local.js"></script>
-<script>
-// 좁은 화면에서 범례 판을 여닫음
-(() => {
-  const btn = document.getElementById("btn-legend"), body = document.body;
-  const set = on => { body.classList.toggle("legend-open", on); btn.setAttribute("aria-expanded", on); btn.textContent = on ? "닫기" : "색·지도 고르기"; };
-  btn.addEventListener("click", () => set(!body.classList.contains("legend-open")));
-  document.getElementById("c").addEventListener("pointerdown", () => { if (body.classList.contains("legend-open")) set(false); });
-})();
-</script>
+<script type="module" src="js/ui.js"></script>
 </body>
 </html>
