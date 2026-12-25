@@ -67,13 +67,13 @@ function terrainMat() {
      fn=normalize(fn);
      vec3 fc=mc*gap*mix(1.,.84+.32*n1.r,mf)*1.05;
      float un=1.-smoothstep(uTr*.55,uTr*.95,D);                 // 나무 모형이 서 있는 가까운 곳: 숲 바닥
-     float lf=smoothstep(.5,.8,uSeason)*(1.-smoothstep(1.6,2.3,uSeason));vec3 fl=mix(mix(vec3(.075,.062,.040),vec3(.030,.040,.015),lf),mc*.8,.6)*(.7+.6*n2.b)*(1.-.32*lf);fl=mix(fl,vec3(.55,.58,.62),uSnow*smoothstep(.3,.7,n2.r)*.6);
+     float lf=smoothstep(.5,.8,uSeason)*(1.-smoothstep(1.6,2.3,uSeason));vec3 fl=mix(mix(vec3(.075,.062,.040),vec3(.030,.040,.015),lf),mc*.8,.6)*(.7+.6*n2.b)*(1.-.32*lf);fl=mix(fl,vec3(.55,.58,.62),snowAt(wp.y)*smoothstep(.3,.7,n2.r)*.6);
      fc=mix(fc,fl,un);fn=normalize(mix(fn,N,un));col=mix(col,fc,fo);N=normalize(mix(N,fn,fo));ao*=mix(1.,mix(.70+.30*c0,.62,un),fo*k);}
    // 바래봉에서 팔랑치로 이어지는 능선의 산철쭉(봄)
    if(uSeason<.6&&wp.x>16300.&&wp.x<19000.&&wp.z>-2300.&&wp.z<2600.){vec2 a=vec2(18000.,-1290.),b2=vec2(17250.,1500.);vec2 pa=wp.xz-a,ba=b2-a;float t=clamp(dot(pa,ba)/dot(ba,ba),0.,1.);float q=length(pa-ba*t);float m0=smoothstep(520.,140.,q+(n1.g-.5)*420.)*smoothstep(880.,1000.,wp.y);vec4 u=noi(wp.xz*.0125),v=noi(wp.xz*.041);float cl=smoothstep(.52,.76,u.a*.6+v.a*.5+(n1.r-.5)*.7)*m0*.9;vec3 gz=mix(vec3(.14,.155,.055),vec3(.10,.15,.04),n2.r)*(.8+.4*n3.b);col=mix(col,gz,m0*.8);vec3 pk=mix(vec3(.25,.052,.118),vec3(.33,.125,.200),v.g)*(.45+.6*v.a);col=mix(col,pk,cl);N=normalize(N+vec3(v.r-.5,0.,v.g-.5)*cl*1.4);}
    // 바로 앞의 땅은 그림보다 더 잔 알갱이를 얹는다
    float open=na*(1.-fo);col*=1.+((n4.b-.5)*.62+(n3.b-.5)*.24)*open*fine+(n4.b-.5)*.36*(1.-na)*(1.-fo)*fine;
-   if(uSnow>0.){float sn=clamp(uSnow*1.35*smoothstep(.55,.9,N.y+n1.r*.2)-(1.-smoothstep(.2,.6,n2.r+uSnow))*.4,0.,1.)*mix(1.,.55,fo)*mix(.35,1.,na);col=mix(col,vec3(.72,.75,.80),sn*uSnowF);}
+   float sw=snowAt(wp.y);if(sw>0.){float sn=clamp(sw*1.35*smoothstep(.55,.9,N.y+n1.r*.2)-(1.-smoothstep(.2,.6,n2.r+sw))*.4,0.,1.)*mix(1.,.55,fo)*mix(mix(.35,.88,smoothstep(1.2,1.5,mc.r/max(mc.b,.01))),1.,na);col=mix(col,vec3(.72,.75,.80),sn*max(uSnowF,smoothstep(650.,1300.,wp.y)));}
    float sh=shadow(wp+vec3(0.,.05,0.),N);
    if(uNrmD>.0){N=normalize(N+vec3(n3.r-.5,0.,n3.g-.5)*.28*nf*open);}
    vec3 L;

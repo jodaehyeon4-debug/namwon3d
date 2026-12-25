@@ -135,7 +135,7 @@ export class Post {
     this.up = mk('void main(){vec3 c=vec3(0.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)c+=texture(t,v+vec2(x,y)*px).rgb*float((2-abs(x))*(2-abs(y)));o=vec4(c/16.*.9,1.);}', { t: { value: null }, px: { value: new THREE.Vector2() } }); this.up.blending = THREE.CustomBlending; this.up.blendSrc = this.up.blendDst = THREE.OneFactor; this.up.transparent = true;
     // 구석 그늘: 화면 깊이로 주변이 얼마나 막혔는지 잰다
     this.aoOn = q.id !== 'low'; if (this.aoOn) {
-      const Z = 'uniform vec4 cp;float lz(vec2 p){float d=texture(t,p).r;return d>=1.?1e6:cp.x*cp.y/(cp.y-d*(cp.y-cp.x));}vec3 pos(vec2 p){float z=lz(p);return vec3((p*2.-1.)*cp.zw*z,z);}';
+      const Z = 'uniform vec4 cp;float lz(vec2 p){float d=texture(t,p).r;return d>=1.?1e6:cp.x*cp.y/(cp.y-d*(cp.y-cp.x));}vec3 pos(vec2 p){p=(floor(p/px+.1)+.5)*px;float z=lz(p);return vec3((p*2.-1.)*cp.zw*z,z);}';
       this.aom = mk(Z + `void main(){vec3 P=pos(v);if(P.z>60000.){o=vec4(1.,1e4,0.,1.);return;}vec2 e=px;vec3 a=pos(v+vec2(e.x,0.))-P,b=P-pos(v-vec2(e.x,0.)),c=pos(v+vec2(0.,e.y))-P,d=P-pos(v-vec2(0.,e.y));vec3 dx=abs(a.z)<abs(b.z)?a:b,dy=abs(c.z)<abs(d.z)?c:d;vec3 N=normalize(cross(dy,dx));if(dot(N,P)>0.)N=-N;
         float s=0.,ph=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;const int K=NS;
         for(int L=0;L<2;L++){float R=clamp(P.z*(L==0?.012:.055),L==0?.25:1.1,L==0?90.:420.),q=0.;vec2 rs=R/(P.z*cp.zw*2.);for(int i=0;i<K;i++){float u=(float(i)+.6)/float(K),A=ph+float(i)*2.39996+float(L)*1.3;vec3 V=pos(v+vec2(cos(A),sin(A))*rs*sqrt(u))-P;float l2=dot(V,V);q+=max(dot(V,N)-.012*R-.0016*P.z,0.)/(sqrt(l2)+.04*R)*max(1.-l2/(R*R*2.6),0.);}s+=q/float(K)*(L==0?.9:1.15);}

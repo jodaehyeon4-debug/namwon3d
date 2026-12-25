@@ -7,9 +7,9 @@
 ## 구조
 - `js/app.js` 시작·화면 반복·카메라, `js/ui.js` 화면 단추와 창
 - `js/terrain.js` 땅, `js/ground.js` 다섯 계절 위성사진 조각과 논밭 조각, `js/decal.js` 길·보도·건널목·물을 여러 배율로 그려 땅에 입히기
-- `js/trees.js` 숲, `js/buildings.js`+`js/bworker.js` 건물(남원 97,009동, 이웃 마을 13,637채), `js/sky.js`·`js/shadow.js` 하늘과 빛
+- `js/trees.js` 숲, `js/oldtree.js` 가까이서 보는 느티나무·벚나무·큰 소나무 모형, `js/buildings.js`+`js/bworker.js` 건물(남원 97,009동, 이웃 마을 13,637채), `js/sky.js`·`js/shadow.js` 하늘과 빛
 - `js/grass.js` 가까운 풀·벼, `js/clutter.js` 전봇대·전깃줄·가로등·비닐하우스
-- `js/kit.js`·`js/landmarks.js` 한옥·탑·다리와 이름난 곳, `js/life.js` 차·기차·새·비·눈
+- `js/kit.js`·`js/landmarks.js` 한옥·탑·다리와 이름난 곳, `js/life.js`·`js/cars.js` 차·기차·새·비·눈
 - `js/rotary.js` 로터리(회전교차로) 34곳, `js/deokgwa.js` 덕과초등학교 모형, `js/cut.js` 시설이 들어선 자리의 옛 모형 걷어 내기
 - `js/tools.js` 주제 지도·짓기 실험·물길·재기, `js/geo.js` 읍면동·땅 쓰임·물 흐름 계산, `js/cards.js` 탐험 카드와 생태
 - `data/` 실제 자료를 압축한 파일(.txt는 base64), `tools/` 자료를 만든 스크립트와 화면 시험 도구(`tools/ground/`는 땅 사진·논밭·지붕 색, `tools/road/`는 로터리 찾기와 모양 셈, `tools/test/`는 화면 시험)

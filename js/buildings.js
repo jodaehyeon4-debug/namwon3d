@@ -44,7 +44,7 @@ const FS = `in vec3 wp;in vec3 vn;in vec2 vu;flat in vec3 vc;flat in float vm;fl
   else if(vm==13.){float r=sin(vu.x*36.);float k=1.-smoothstep(.02,.12,fw.x);c*=1.+.14*r*k;c*=.72+.5*nz.r;}
   else if(vm==15.){float t=step(.28,vu.y)*step(vu.y,.74)*step(.10,vu.x)*step(vu.x,.90);float l=step(.32,fract(vu.x*7.3+sd))*step(.25,hash(floor(vec2(vu.x*22.,vu.y*7.))+vid));float br=step(.45,dot(c,vec3(.33)));c=mix(c,br>.5?vec3(.05,.08,.2):vec3(.75),t*l*.85*(1.-smoothstep(.03,.12,fw.x)));em=uNight*.75;emc=c*1.5+.05;}
   else c*=.86+.22*nz.r;
-  if(uSnow>0.&&!wall)c=mix(c,vec3(.72,.75,.80),clamp(uSnow*1.6*smoothstep(.5,.9,N.y)*(.5+n2.g*.8),0.,.95));
+  float sw=snowAt(wp.y);if(sw>0.&&!wall)c=mix(c,vec3(.72,.75,.80),clamp(sw*1.6*smoothstep(.5,.9,N.y)*(.5+n2.g*.8),0.,.95));
   if(uBMode>.5){int k=int(vb.r+.5);vec3 q=uBCls[k];float s=k==12?.25:.88;if(uBMode>1.5){float y=vb.g+1850.;float t=clamp((y-1930.)/95.,0.,1.);q=vb.g<.5?vec3(.42):mix(mix(vec3(.30,.05,.02),vec3(.80,.36,.05),smoothstep(0.,.55,t)),mix(vec3(.75,.75,.42),vec3(.05,.42,.62),smoothstep(.7,1.,t)),smoothstep(.45,.75,t));s=vb.g<.5?.3:.9;}
     float on=uBSel<-.5?1.:step(abs(uBSel-float(k)),.5);if(uBSel>-.5)s=on>.5?.95:0.;c=mix(c,q*(wall?1.0:1.15),s*mix(.72,1.,smoothstep(200.,1800.,D)));if(on<.5)c=mix(c,vec3(dot(c,vec3(.33))),.8)*.8;if(uBSel>-.5&&on>.5)em=max(em,.12),emc=q*4.;}
   float pk=step(abs(vid-uBPick),.5);

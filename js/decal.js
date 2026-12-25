@@ -32,7 +32,7 @@ const FS = `precision highp float;in vec4 c;in vec4 u;in vec2 wp;layout(location
    else if(cls<10.){float ru=smoothstep(.25,.0,abs(abs(x)-.75)-.28);col=mix(vec3(.235,.220,.180),vec3(.285,.268,.232),clamp(ru+c.g,0.,1.))*(.80+.40*n.b);a*=.82+.18*ru;}
    else if(cls<15.){col=(cls==12.?vec3(.27,.255,.23)*(.75+.35*step(.5,fract(y*1.6))):vec3(.22,.19,.15))*(.8+.4*n.b);a*=.8;}
    else {col=vec3(.17,.155,.14)*(.6+.8*m.b);float t=step(fract(y/.65),.4)*step(abs(x),1.25)*(1.-smoothstep(.2,.6,mpp));col=mix(col,vec3(.30,.29,.27),t*.8);col=mix(col,vec3(.36,.33,.31),max(bx(x-.72,.05),bx(x+.72,.05)));}
-   col=mix(col,vec3(.6),uSnow*.55*n.r);}
+   col=mix(col,vec3(.6),max(0.,uSnow*1.3-.3)*.55*n.r);}
   else if(k<2.5){a=1.;if(u.w>0.)a=clamp((u.w-abs(u.x)+(n.b-.5)*1.6)/max(mpp,.3)+.5,0.,min(1.,u.w*2.2/mpp));w.r=a;w.a=a;col=vec3(.030,.044,.034);}                               // 물
   else if(k<3.5){float d=length(u.xy);a*=1.-smoothstep(u.w,1.,d);col*=.8+.4*n.b;}        // 둥근 얼룩
   else if(k<4.5){float d=u.x;a*=smoothstep(0.,1.,d);col*=.8+.4*n.b;}      // 가장자리로 옅어지는 띠
@@ -40,7 +40,7 @@ const FS = `precision highp float;in vec4 c;in vec4 u;in vec2 wp;layout(location
   else if(k<6.5){float s=step(fract(u.x),.5);col=vec3(.62)*s;a*=s*.85;}    // 줄무늬(건널목)
   else if(k<7.5){float x=abs(u.x),rh=abs(u.w),e=c.a*c.r-x;a=clamp(e/max(mpp,.05)+.5,0.,min(1.,2.4/mpp))*(u.w<0.?step(0.,u.x):1.);vec2 q=vec2(x/.6,u.y/.6+.5*floor(x/.6));float jn=max(step(fract(q.x),.09),step(fract(q.y),.09))*(1.-smoothstep(.06,.22,mpp));   // 보도: 블록 이음, 노란 점자 띠, 돌로 된 길턱
    col=mix(vec3(.245,.236,.222),vec3(.205,.150,.125),step(.62,fract(c.g*7.31)))*(.82+.36*n.b)*(1.-.30*jn);float t=x-rh;col=mix(col,vec3(.46,.33,.05)*(.8+.3*m.r),step(1.05,t)*step(t,1.35)*c.b*(1.-smoothstep(.15,.5,mpp)));col=mix(col,vec3(.36,.355,.34),step(t,.22));}
-  else if(k<8.5){float s=uSeason;vec3 g=mix(vec3(.118,.150,.044),vec3(.084,.132,.036),smoothstep(.4,1.,s));g=mix(g,vec3(.180,.158,.062),smoothstep(1.3,2.,s));g=mix(g,vec3(.262,.196,.112),smoothstep(2.2,3.,s));   // 잔디: 봄에 돋고 겨울에 누렇게 마른다
+  else if(k<8.5){float s=uSeason;vec3 g=mix(vec3(.118,.150,.044),vec3(.084,.132,.036),smoothstep(.4,1.,s));g=mix(g,vec3(.180,.158,.062),smoothstep(1.3,2.,s));g=mix(g,vec3(.262,.207,.155),smoothstep(2.2,3.,s));   // 잔디: 봄에 돋고 겨울에 누렇게 마른다
    float q=texture(uNoise,wp*.021+.4).g;g=mix(g,vec3(.225,.180,.105),.04+.20*smoothstep(.55,.85,q));col*=g*(.70+.34*n.b+.26*m.b);}
   else if(k<9.5){a*=clamp((u.w-abs(u.x))/max(mpp,.02)+.5,0.,min(1.,u.w*2.3/mpp));col*=.80+.34*m.r;}      // 칠한 선과 길턱
   else{float d=length(u.xy);w.g=c.g*exp(-d*d*3.4)*smoothstep(1.,.7,d);col=vec3(0.);a=0.;}      // 가로등 불빛

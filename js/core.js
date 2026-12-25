@@ -5,12 +5,13 @@ export const W = { x0: -20440, z0: -29920, S: 52800, N: 4096 };           // 지
 export const GEO = { lon: 127.378, lat: 35.41, kx: 90830.56973596306, ky: 110948.07708032297 };
 export const toLL = (x, z) => [GEO.lon + x / GEO.kx, GEO.lat - z / GEO.ky];
 export const fromLL = (lon, lat) => [(lon - GEO.lon) * GEO.kx, -(lat - GEO.lat) * GEO.ky];
-export const SCH = { x: -2193.4, z: -11541.37, c: Math.cos(16 * Math.PI / 180), s: Math.sin(16 * Math.PI / 180), r: -16 * Math.PI / 180, a: 124.4, b: 126.6 }; // 덕과초: 본관 가운데, 동쪽으로 뻗은 방향, 운동장 높이, 관리동 높이
+export const SCH = { x: -2193.4, z: -11541.37, c: Math.cos(16 * Math.PI / 180), s: Math.sin(16 * Math.PI / 180), r: -16 * Math.PI / 180, a: 124.4, b: 126.6, c0: 119.8 }; // 덕과초: 본관 가운데, 동쪽으로 뻗은 방향, 운동장 높이, 관리동 높이, 운동장 남쪽 아랫단 높이
 export const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const pad = (x, z, h) => { const dx = x - SCH.x, dz = z - SCH.z; if (Math.max(Math.abs(dx), Math.abs(dz)) > 125) return h; const u = dx * SCH.c + dz * SCH.s, v = -dx * SCH.s + dz * SCH.c, X = Math.max;
   h = lerp(h, SCH.a - .4 * smooth(24, 61, v), 1 - smooth(0, 1, Math.hypot(X(X(-19.5 - v, 0) / 9, X(v - 61, 0) / 24), X(X(u - 51.5, 0) / 10, X(-64 + 19 * smooth(14, 22, v) - u, 0) / 16))));
+  h = lerp(h, SCH.c0, 1 - smooth(0, 1, Math.hypot(X(X(-1 - u, 0) / 11, X(u - 38, 0) / 26), X(X(73.5 - v, 0) / 7.5, X(v - 90, 0) / 26))));
   return lerp(h, SCH.b, 1 - smooth(0, 1, Math.hypot(X(Math.abs(u - 15.5) - 16, 0) / 9, X(X(-50 - v, 0) / 10, X(v + 27.5, 0) / 7)))); };
 export const rnd = (n) => { let t = (n * 1831565813 + 0x6D2B79F5) | 0; t = Math.imul(t ^ t >>> 15, 1 | t); t ^= t + Math.imul(t ^ t >>> 7, 61 | t); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
@@ -65,6 +66,7 @@ const vec2 W0=vec2(-20440.,-29920.); const float WS=52800.;
 float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec2 hash2(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.xx+q.yz)*q.zy);}
 vec4 noi(vec2 p){return texture(uNoise,p);}
+float snowAt(float y){return clamp(max(uSnow*1.3-.30,step(.01,uSnow)*smoothstep(650.,1300.,y)*.8),0.,1.);} // 맑은 겨울에는 높은 산에만 눈이 있다
 float hRaw(vec2 p){ivec2 sz=textureSize(uH,0);vec2 f=(p-W0)/WS*float(sz.x)-.5;vec2 b=floor(f);f-=b;ivec2 i=ivec2(b),m=sz-1;
  
  #define HT(o) float(texelFetch(uH,clamp(i+o,ivec2(0),m),0).r)
@@ -72,6 +74,7 @@ float hRaw(vec2 p){ivec2 sz=textureSize(uH,0);vec2 f=(p-W0)/WS*float(sz.x)-.5;ve
 // 덕과초 터: 본관과 운동장 자리는 평평하게, 관리동 자리는 한 단 높게 고른다(아래 pad와 같은 셈)
 float hAt(vec2 p){float h=hRaw(p);vec2 d=p-vec2(${SCH.x.toFixed(2)},${SCH.z.toFixed(2)}),a=abs(d);if(max(a.x,a.y)>125.)return h;float u=d.x*${SCH.c.toFixed(6)}+d.y*${SCH.s.toFixed(6)},v=-d.x*${SCH.s.toFixed(6)}+d.y*${SCH.c.toFixed(6)};
  float a1=1.-smoothstep(0.,1.,length(vec2(max(max(-19.5-v,0.)/9.,max(v-61.,0.)/24.),max(max(u-51.5,0.)/10.,max(-64.+19.*smoothstep(14.,22.,v)-u,0.)/16.))));h=mix(h,${SCH.a.toFixed(2)}-.4*smoothstep(24.,61.,v),a1);
+ float c1=1.-smoothstep(0.,1.,length(vec2(max(max(-1.-u,0.)/11.,max(u-38.,0.)/26.),max(max(73.5-v,0.)/7.5,max(v-90.,0.)/26.))));h=mix(h,${SCH.c0.toFixed(2)},c1);
  float b1=1.-smoothstep(0.,1.,length(vec2(max(abs(u-15.5)-16.,0.)/9.,max(max(-50.-v,0.)/10.,max(v+27.5,0.)/7.))));return mix(h,${SCH.b.toFixed(2)},b1);}
 vec2 wuv(vec2 p){return (p-W0)/WS;}
 vec3 dec(vec3 c){c=pow(c,vec3(2.2))*.6;float g=smoothstep(.0,.03,c.g-c.r*.98);return c*mix(1.12,1.5,g);}
