@@ -1,11 +1,12 @@
 // 위에서 내려다본 고운 땅 그림(길, 물, 마당, 시설 바닥)을 여러 배율로 그려 지형에 입힌다
 import { THREE, U, W, bin, json, clamp } from './core.js';
-export const DEC = { uD0: { value: null }, uD1: { value: null }, uD2: { value: null }, uD3: { value: null }, uW0: { value: null }, uW1: { value: null }, uW2: { value: null }, uW3: { value: null },
+// 배율 네 장을 겹친 그림 한 묶음(배열)으로 둔다. 실제 그래픽 카드는 셰이더 하나에 그림 16장까지만 쓸 수 있어, 따로따로 두면 땅이 통째로 안 그려진다
+export const DEC = { uDA: { value: null }, uWA: { value: null },
   uDB: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(1e9, 0, 1)) }, uTr: { value: 1000 }, uFlood: { value: 0 }, uSnowF: { value: 0 }, uNrmD: { value: 1 }, uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflY: { value: -1e4 }, uReflOn: { value: 0 } };
-export const DEC_GLSL = `uniform sampler2D uD0,uD1,uD2,uD3,uW0,uW1,uW2,uW3,uRefl;uniform vec3 uDB[4];uniform mat4 uReflM;uniform float uTr,uFlood,uSnowF,uNrmD,uReflY,uReflOn;float gFl=0.;vec3 gR=vec3(0.,1.,0.);
+export const DEC_GLSL = `precision highp sampler2DArray;uniform sampler2DArray uDA,uWA;uniform sampler2D uRefl;uniform vec3 uDB[4];uniform mat4 uReflM;uniform float uTr,uFlood,uSnowF,uNrmD,uReflY,uReflOn;float gFl=0.;vec3 gR=vec3(0.,1.,0.);
  void decal(vec2 p,out vec4 c,out vec4 w){c=vec4(0.);w=vec4(0.);vec2 dx=dFdx(p),dy=dFdy(p);float k=1.;
-  #define DL(i,C,Q) if(k>.001){vec2 u=(p-uDB[i].xy)/uDB[i].z;float e=max(abs(u.x),abs(u.y));if(e<.495){float a=k*(1.-smoothstep(.44,.49,e));c+=textureGrad(C,u+.5,dx/uDB[i].z,dy/uDB[i].z)*a;w+=textureGrad(Q,u+.5,dx/uDB[i].z,dy/uDB[i].z)*a;k-=a;}}
-  DL(0,uD0,uW0) DL(1,uD1,uW1) DL(2,uD2,uW2) DL(3,uD3,uW3)}`;
+  #define DL(i) if(k>.001){vec2 u=(p-uDB[i].xy)/uDB[i].z;float e=max(abs(u.x),abs(u.y));if(e<.495){float a=k*(1.-smoothstep(.44,.49,e));c+=textureGrad(uDA,vec3(u+.5,float(i)),dx/uDB[i].z,dy/uDB[i].z)*a;w+=textureGrad(uWA,vec3(u+.5,float(i)),dx/uDB[i].z,dy/uDB[i].z)*a;k-=a;}}
+  DL(0) DL(1) DL(2) DL(3)}`;
 const SZ = [560, 2300, 9200, 56000], HI = [560, 2300, 9200, 56000], LOW = [140, 700, 4600, 56000], MID = [280, 1200, 7000, 56000];
 const RW = [11, 9.5, 8.5, 9.5, 7.5, 5.2, 5, 5, 3.8, 3, 1.4, 1.8, 2, 2.2, 5, 5.2, 4]; // 등급별 너비(m)
 const VS = `precision highp float;in vec3 position;in vec4 color;in vec4 uvw;out vec4 c;out vec4 u;out vec2 wp;uniform vec4 vb;void main(){c=color;u=uvw;wp=position.xy;gl_Position=vec4((position.xy-vb.xy)/vb.zw*2.,0.,1.);}`;
@@ -54,8 +55,9 @@ export class Decals {
   constructor(gl, q, vec) {
     this.gl = gl; this.q = q; this.scene = new THREE.Scene(); this.cam = new THREE.Camera(); this.unis = { vb: { value: new THREE.Vector4() }, mpp: { value: 1 }, uNoise: U.uNoise, uSnow: U.uSnow };
     this.mat = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VS, fragmentShader: FS, uniforms: this.unis, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
-    this.rt = SZ.map(() => { const r = new THREE.WebGLRenderTarget(q.decal, q.decal, { count: 2, depthBuffer: false, samples: q.decalMs, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, anisotropy: 8 }); r.textures.forEach(t => { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; }); return r; });
-    this.rt.forEach((r, i) => { DEC['uD' + i].value = r.textures[0]; DEC['uW' + i].value = r.textures[1]; }); this.items = []; this.dirty = [1, 1, 1, 1];
+{ const n = q.decal, r = this.rt = new THREE.WebGLRenderTarget(n, n, { count: 2, depth: 4, depthBuffer: false }); r.isWebGLArrayRenderTarget = true;
+      r.textures = [0, 1].map(() => { const t = new THREE.DataArrayTexture(null, n, n, 4); t.isRenderTargetTexture = true; t.renderTarget = r; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = 8; return t; }); DEC.uDA.value = r.textures[0]; DEC.uWA.value = r.textures[1]; }
+    this.items = []; this.dirty = [1, 1, 1, 1];
     this.build(vec);
   }
   add(b, order, lv = 3, box = null) { if (!b.i.length) return; const m = new THREE.Mesh(b.geo(), this.mat); m.frustumCulled = false; m.renderOrder = order; m.matrixAutoUpdate = false; if (!box) { box = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < b.p.length; i += 3) { box[0] = Math.min(box[0], b.p[i]); box[1] = Math.min(box[1], b.p[i + 1]); box[2] = Math.max(box[2], b.p[i]); box[3] = Math.max(box[3], b.p[i + 1]); } } this.scene.add(m); const it = { m, box, lv }; this.items.push(it); this.touch(box, lv); return it; }
@@ -78,5 +80,5 @@ export class Decals {
     for (let i = 0; i < 4; i++) SZ[i] = (h < 45 ? LOW : h < 130 ? MID : HI)[i]; const B = DEC.uDB.value; for (let i = 0; i < 4; i++) { const s = SZ[i], x = i === 3 ? W.x0 + W.S / 2 : fx, z = i === 3 ? W.z0 + W.S / 2 : fz; if (B[i].z !== s || Math.abs(B[i].x - x) > s * .16 || Math.abs(B[i].y - z) > s * .16) this.dirty[i] = 2; }
     let done = 0; for (let i = 3; i >= 0; i--) { if (!this.dirty[i] || done >= budget) continue; const mpp = SZ[i] / this.q.decal, g = mpp * 32; const x = i === 3 ? W.x0 + W.S / 2 : Math.round(fx / g) * g, z = i === 3 ? W.z0 + W.S / 2 : Math.round(fz / g) * g; if (this.dirty[i] === 2) B[i].set(x, z, SZ[i]); this.render(i, B[i]); this.dirty[i] = 0; done++; } return done;
   }
-  render(i, b) { const { gl, unis } = this, hs = b.z / 2; unis.vb.value.set(b.x, b.y, b.z, b.z); unis.mpp.value = b.z / this.q.decal; for (const it of this.items) it.m.visible = it.lv >= i && it.box[0] < b.x + hs && it.box[2] > b.x - hs && it.box[1] < b.y + hs && it.box[3] > b.y - hs; const c = gl.getClearColor(new THREE.Color()), a = gl.getClearAlpha(); gl.setClearColor(0, 0); gl.setRenderTarget(this.rt[i]); gl.clear(); gl.render(this.scene, this.cam); gl.setRenderTarget(null); gl.setClearColor(c, a); }
+  render(i, b) { const { gl, unis } = this, hs = b.z / 2; unis.vb.value.set(b.x, b.y, b.z, b.z); unis.mpp.value = b.z / this.q.decal; for (const it of this.items) it.m.visible = it.lv >= i && it.box[0] < b.x + hs && it.box[2] > b.x - hs && it.box[1] < b.y + hs && it.box[3] > b.y - hs; const c = gl.getClearColor(new THREE.Color()), a = gl.getClearAlpha(); gl.setClearColor(0, 0); gl.setRenderTarget(this.rt, i); gl.clear(); gl.render(this.scene, this.cam); gl.setRenderTarget(null); gl.setClearColor(c, a); }
 }

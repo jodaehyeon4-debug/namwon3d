@@ -1,11 +1,11 @@
 // 가까운 땅의 풀과 벼: 카메라 둘레에만 포기를 세우고, 그 자리의 땅 자료로 키와 색을 정한다
 import { THREE, U, mat, ter } from './core.js';
 import { DEC } from './decal.js';
-const VS = `in vec3 position;in float bl;uniform vec4 uG;uniform sampler2D uD0,uD1,uW0,uW1;uniform vec3 uDB[4];uniform float uFlood;out vec3 wp;out vec3 vc;out float vt;out vec3 vn;
+const VS = `in vec3 position;in float bl;uniform vec4 uG;uniform highp sampler2DArray uDA,uWA;uniform vec3 uDB[4];uniform float uFlood;out vec3 wp;out vec3 vc;out float vt;out vec3 vn;
  void main(){gl_Position=vec4(0.,0.,-9.,1.);wp=vec3(0.);vc=vec3(0.);vt=0.;vn=vec3(0.,1.,0.);
   int n=int(uG.z);vec2 ij=vec2(gl_InstanceID%n,gl_InstanceID/n);vec2 c=floor(uG.xy/uG.w)+ij-uG.z*.5;vec2 r=hash2(c*1.31+7.);vec2 p=(c+r)*uG.w;float R=uG.z*uG.w*.5;float dc=distance(p,uG.xy);float fd=1.-smoothstep(R*.55,R,dc+r.x*R*.18);if(fd<=.02)return;
   vec4 l=textureLod(uLand,wuv(p),0.);float can=l.r*32.,h=hash(c+31.);
-  float dec=0.,wa=0.;vec3 dcol=vec3(0.);vec2 u=(p-uDB[0].xy)/uDB[0].z;if(max(abs(u.x),abs(u.y))<.48){vec4 q=textureLod(uD0,u+.5,0.);dec=q.a;dcol=q.rgb/max(q.a,.01);wa=textureLod(uW0,u+.5,0.).r;}else{u=(p-uDB[1].xy)/uDB[1].z;vec4 q=textureLod(uD1,u+.5,0.);dec=q.a;dcol=q.rgb/max(q.a,.01);wa=textureLod(uW1,u+.5,0.).r;}
+  float dec=0.,wa=0.;vec3 dcol=vec3(0.);vec2 u=(p-uDB[0].xy)/uDB[0].z;if(max(abs(u.x),abs(u.y))<.48){vec4 q=textureLod(uDA,vec3(u+.5,0.),0.);dec=q.a;dcol=q.rgb/max(q.a,.01);wa=textureLod(uWA,vec3(u+.5,0.),0.).r;}else{u=(p-uDB[1].xy)/uDB[1].z;vec4 q=textureLod(uDA,vec3(u+.5,1.),0.);dec=q.a;dcol=q.rgb/max(q.a,.01);wa=textureLod(uWA,vec3(u+.5,1.),0.).r;}
   if(wa>.3)return;bool lawn=dec>.3&&dcol.g>dcol.r*1.04&&dcol.g>dcol.b*1.2;if(dec>.3&&!lawn)return;
   float ur=smoothstep(.25,.6,l.b);float n1=noi(p*.013).g,n2=noi(p*.11).g,n2b=noi(p*.11).b;if(!lawn&&ur>.3){float wd=n1*.55+n2*.35;if(wd<.56||h>.7)return;}
   float crop=step(.36,l.g)*(1.-step(.3,l.b))*(1.-step(4.,can));float s=uSeason;vec3 m=macroL(wuv(p),1.);float lu=dot(m,vec3(.33));m*=min(1.,.15/max(lu,.001)+.18);
@@ -23,7 +23,7 @@ export class Grass {
     this.ok = q.id !== 'low'; if (!this.ok) return; const hi = q.id === 'high', B = hi ? 7 : 5, n = hi ? 260 : 150, sp = hi ? .36 : .42; const P = [], L = [], I = [];
     for (let b = 0; b < B; b++) { const o = P.length / 3; for (const [x, y] of [[-1, 0], [1, 0], [-.75, .5], [.75, .5], [0, 1]]) { P.push(x, y, 0); L.push(b); } I.push(o, o + 1, o + 2, o + 2, o + 1, o + 3, o + 2, o + 3, o + 4); }
     const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('bl', new THREE.BufferAttribute(new Float32Array(L), 1)); g.setIndex(I); g.instanceCount = n * n; this.v = { value: new THREE.Vector4(0, 0, n, sp) };
-    this.m = new THREE.Mesh(g, mat({ vs: VS, fs: FS, side: THREE.DoubleSide, uniforms: { uG: this.v, uD0: DEC.uD0, uD1: DEC.uD1, uW0: DEC.uW0, uW1: DEC.uW1, uDB: DEC.uDB, uFlood: DEC.uFlood } })); this.m.frustumCulled = false; scene.add(this.m);
+    this.m = new THREE.Mesh(g, mat({ vs: VS, fs: FS, side: THREE.DoubleSide, uniforms: { uG: this.v, uDA: DEC.uDA, uWA: DEC.uWA, uDB: DEC.uDB, uFlood: DEC.uFlood } })); this.m.frustumCulled = false; scene.add(this.m);
   }
   update(cam, up) { if (!this.ok) return; const p = cam.position; this.m.visible = up < 22; if (!this.m.visible) return; const R = this.v.value.z * this.v.value.w * .5, d = new THREE.Vector3(); cam.getWorldDirection(d); const l = Math.hypot(d.x, d.z) || 1; this.v.value.x = p.x + d.x / l * R * .72; this.v.value.y = p.z + d.z / l * R * .72; }
 }

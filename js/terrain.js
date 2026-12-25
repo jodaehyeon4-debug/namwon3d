@@ -104,7 +104,7 @@ function terrainMat() {
    // 길·물·마당 (위에서 내려다본 고운 그림)
    vec4 dc,dw;decal(wp.xz,dc,dw);
    {float bl=0.;vec2 u0=(wp.xz-uDB[0].xy)/uDB[0].z,u1=(wp.xz-uDB[1].xy)/uDB[1].z,u2=(wp.xz-uDB[2].xy)/uDB[2].z;float e=.47;vec2 u;float z=0.;
-    if(max(abs(u1.x),abs(u1.y))<e){float l=log2(max(9./(uDB[1].z/float(textureSize(uW1,0).x)),1.));bl=textureLod(uW1,u1+.5,l).r;}else if(max(abs(u2.x),abs(u2.y))<e){float l=log2(max(9./(uDB[2].z/float(textureSize(uW2,0).x)),1.));bl=textureLod(uW2,u2+.5,l).r;}
+    if(max(abs(u1.x),abs(u1.y))<e){float l=log2(max(9./(uDB[1].z/float(textureSize(uWA,0).x)),1.));bl=textureLod(uWA,vec3(u1+.5,1.),l).r;}else if(max(abs(u2.x),abs(u2.y))<e){float l=log2(max(9./(uDB[2].z/float(textureSize(uWA,0).x)),1.));bl=textureLod(uWA,vec3(u2+.5,2.),l).r;}
     bl*=1.-smoothstep(1800.,4200.,D);if(bl>.01){float m=smoothstep(.03,.22,bl+(n2.g-.5)*.12);vec3 rd=mix(vec3(.085,.105,.035),vec3(.15,.13,.06),n2.r)*(.55+.9*n3.b);if(uSeason>1.5||uSeason<.4)rd=mix(rd,vec3(.24,.19,.11)*(.6+.8*n3.b),.7);float gv=smoothstep(.22,.42,bl+(n1.g-.5)*.28+(n2.b-.5)*.1);vec3 gc=vec3(.235,.22,.195)*(.62+.76*n3.g)*(.8+.4*n4.b);col=mix(col,mix(rd,gc,gv),m*.88);}}col=col*(1.-dc.a)+dc.rgb;fo*=1.-dc.a;
    float sh=shadow(wp+vec3(0.,.05,0.),N);
    if(uNrmD>.0){N=normalize(N+vec3(n3.r-.5,0.,n3.g-.5)*.28*nf*(1.-dc.a));}

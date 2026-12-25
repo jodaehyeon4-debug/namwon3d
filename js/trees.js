@@ -37,8 +37,8 @@ const TCOL = `uniform sampler2D uEver;uniform vec3 uFace;
   float ml=dot(m,vec3(.33)),cl=dot(c,vec3(.33));if(ty<3.&&bare<.5)c=mix(c,m*clamp(cl/max(ml,.004),.6,1.3),s>1.5&&s<2.5?.62:.45);
   float hu=fract(h*13.3);c*=mix(vec3(.90,1.,.92),vec3(1.14,1.02,.86),hu);return c*(.80+.36*fract(h*7.7));}`;
 const TVS = `in vec2 position;in vec2 cell;uniform vec4 uBlk;uniform vec3 uRng;out vec2 uv;out vec3 wp;flat out vec4 tint;flat out float vb;flat out mat3 fr;
- uniform sampler2D uD1,uD2;uniform vec3 uDB[4];
- float occ(vec2 p){vec2 u=(p-uDB[1].xy)/uDB[1].z;if(max(abs(u.x),abs(u.y))<.47)return textureLod(uD1,u+.5,1.).a;u=(p-uDB[2].xy)/uDB[2].z;if(max(abs(u.x),abs(u.y))<.47)return textureLod(uD2,u+.5,0.).a;return 0.;}
+ uniform highp sampler2DArray uDA;uniform vec3 uDB[4];
+ float occ(vec2 p){vec2 u=(p-uDB[1].xy)/uDB[1].z;if(max(abs(u.x),abs(u.y))<.47)return textureLod(uDA,vec3(u+.5,1.),1.).a;u=(p-uDB[2].xy)/uDB[2].z;if(max(abs(u.x),abs(u.y))<.47)return textureLod(uDA,vec3(u+.5,2.),0.).a;return 0.;}
  #ifdef LIST
  in vec4 tr;in float tt;
  #endif
@@ -93,7 +93,7 @@ export class Trees {
     this.geo = new THREE.InstancedBufferGeometry(); this.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); this.geo.setAttribute('position', new THREE.BufferAttribute(qd, 2)); this.geo.setIndex([0, 1, 2, 0, 2, 3]); this.geo.setAttribute('cell', new THREE.InstancedBufferAttribute(cells, 2)); this.geo.instanceCount = n * n; { const G = this.geo, d = new THREE.InstancedBufferGeometry(), P = [], I = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) P.push(i - 1, j - 1); for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const a = j * 3 + i; (i ^ j) ? I.push(a, a + 1, a + 3, a + 1, a + 4, a + 3) : I.push(a, a + 1, a + 4, a, a + 4, a + 3); } d.boundingSphere = G.boundingSphere; d.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 2)); d.setIndex(I); d.setAttribute('cell', G.attributes.cell); d.instanceCount = n * n; this.dome = d; }
     this.n = n; const [a, b, c] = q.treeR; this.rings = [{ sp: 5.2, r0: 0, r1: a, far: 0 }, { sp: 8.6, r0: a, r1: b, far: 0 }, { sp: 17, r0: b, r1: c, far: 1 }]; this.pool = this.rings.map(() => []); this.box = new THREE.Box3(); DEC.uTr.value = b * .95; this.lists = [];
   }
-  mats(defs, un) { const o = { uniforms: { ...TR, uD1: DEC.uD1, uD2: DEC.uD2, uDB: DEC.uDB, ...un }, side: THREE.DoubleSide }; const m = mat({ ...o, defines: defs, vs: TCOL + TVS, fs: TFS }); m.alphaToCoverage = this.q.msaa > 0; const s = mat({ ...o, defines: { ...defs, SHADOW: 1 }, vs: TCOL + TVS, fs: TFS }); return [m, s]; }
+  mats(defs, un) { const o = { uniforms: { ...TR, uDA: DEC.uDA, uDB: DEC.uDB, ...un }, side: THREE.DoubleSide }; const m = mat({ ...o, defines: defs, vs: TCOL + TVS, fs: TFS }); m.alphaToCoverage = this.q.msaa > 0; const s = mat({ ...o, defines: { ...defs, SHADOW: 1 }, vs: TCOL + TVS, fs: TFS }); return [m, s]; }
   atlas(gl, q) {
     const T = q.id === 'low' ? 112 : q.id === 'mid' ? 168 : 224, w = AZ * T, rows = TYPES * STATES * 3, h = rows * T; const rt = new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 2 }); rt.textures.forEach(t => { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; });
     const lt = leafTex(); TR.uLeafT.value = lt; this.models = []; const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { t: { value: lt } }, vertexShader: 'precision highp float;in vec3 position,normal;in vec2 uv;uniform mat4 projectionMatrix,modelViewMatrix;out vec3 n,p;out vec2 u;void main(){n=normal;p=position;u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
