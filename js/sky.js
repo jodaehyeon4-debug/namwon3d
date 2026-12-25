@@ -98,7 +98,7 @@ export class Clouds {
   }
   strip(rt, i, n) { const y0 = Math.floor(this.h * i / n), y1 = Math.floor(this.h * (i + 1) / n); rt.scissorTest = true; rt.scissor.set(0, y0, this.w, y1 - y0); pass(this.gl, this.m, rt); rt.scissorTest = false; }
   update(force) {
-    const L = this.rt; if (U.uCam.value.y > 6000 && !force) return; const snap = () => { this.cam.value.copy(U.uCam.value); this.w0.value.copy(U.uWind.value); };
+    const L = this.rt; const hi = U.uCam.value.y > 6000; if (this.i < 0 || this.hi && !hi) { force = true; this.key = ''; } this.hi = this.i < 0 ? hi : this.hi && hi; /* 첫 장은 한 번에 그려야 하늘이 검게 비지 않고, 높은 곳에서 그린 어두운 첫 장은 내려오면서 다시 그린다 */ if (U.uCam.value.y > 6000 && !force) return; const snap = () => { this.cam.value.copy(U.uCam.value); this.w0.value.copy(U.uWind.value); };
     if (force) { const c = U.uCam.value, k = [c.x / 300, c.y / 300, c.z / 300, U.uSun.value.y * 50, U.uCloud.value * 99, U.uSun.value.x * 50].map(Math.round).join(); if (k === this.key) return; this.key = k; snap(); this.strip(L[1], 0, 1); this.i = 0; CLD.uCl0.value = CLD.uCl1.value = L[1].texture; CLD.uClM.value = 1; return; }
     if (this.i >= this.n) { const o = L.shift(); L.push(o); this.i = 0; CLD.uCl0.value = L[0].texture; CLD.uCl1.value = L[1].texture; CLD.uClM.value = 0; } if (this.i === 0) snap();
     this.strip(L[2], this.i, this.n); this.i++; CLD.uClM.value = L[0] ? Math.max(CLD.uClM.value === 1 && this.i === 1 ? 1 : 0, this.i / this.n) : 1; }
