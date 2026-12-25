@@ -24,7 +24,7 @@ const LW = 48, LH = 64, lut = new Float32Array(LW * LH * 4), half = new Uint16Ar
 let lutTex = null, TT = null;
 function buildT() { const nh = 24, nm = 64; TT = { nh, nm, d: new Float32Array(nh * nm * 3) }; const o = [0, 0, 0]; for (let i = 0; i < nh; i++) for (let j = 0; j < nm; j++) { const h = 60000 * (i / (nh - 1)) ** 2, mu = -0.25 + 1.25 * (j / (nm - 1)) ** 1.6; depthTo(R0 + h + 1, mu, o); for (let c = 0; c < 3; c++) TT.d[(i * nm + j) * 3 + c] = Math.exp(-(bR[c] * o[0] + bM * 1.1 * o[1] + bO[c] * o[2])); } }
 function Tr(h, mu, out) { const { nh, nm, d } = TT, a = clamp(Math.sqrt(h / 60000) * (nh - 1), 0, nh - 1.001), b = clamp(((mu + .25) / 1.25), 0, 1) ** (1 / 1.6) * (nm - 1), i = a | 0, j = Math.min(b | 0, nm - 2), u = a - i, v = b - j, k = (i * nm + j) * 3; for (let c = 0; c < 3; c++) out[c] = (d[k + c] * (1 - u) + d[k + nm * 3 + c] * u) * (1 - v) + (d[k + 3 + c] * (1 - u) + d[k + nm * 3 + 3 + c] * u) * v; }
-export const env = { sun: new THREE.Vector3(), el: 0, night: 0, exposure: 1 };
+export const env = { sun: new THREE.Vector3(), el: 0, night: 0, exposure: 1, ad: 1 }; // ad: 숲속에 들어가면 눈이 어둠에 익는 만큼 밝게
 export function updateSky(day, hour, camY, haze, weather) {
   if (!TT) buildT();
   const s = sunAt(day, hour); env.sun.copy(s); env.el = Math.asin(s.y) * 180 / Math.PI;
@@ -56,10 +56,10 @@ export function updateSky(day, hour, camY, haze, weather) {
   const cut = 1 - over * .82, sc = [T[0] * E * cut * day0, T[1] * E * cut * day0, T[2] * E * cut * day0];
   if (day0 <= 0) { const m = new THREE.Vector3(-.42, .72, -.38).normalize(); U.uSun.value.copy(m); U.uSunC.value.set(.075, .10, .16).multiplyScalar(night * (1 - over * .7)); }
   else { U.uSun.value.copy(s); if (s.y < .02) U.uSun.value.setY(.02).normalize(); U.uSunC.value.set(...sc).multiplyScalar(1 / Math.PI * 1.0); }
-  U.uSunAz.value = az; const a = up.map(c => c / wsum); U.uUp.value.set(a[0] * lerp(2.36, 2.08, over), a[1] * lerp(2.13, 2.08, over), a[2] * lerp(1.76, 2.1, over)); const gl = U.uSunC.value, gy = Math.max(U.uSun.value.y, 0);
+  U.uSunAz.value = az; const a = up.map(c => c / wsum); U.uUp.value.set(a[0] * lerp(3.3, 2.08, over), a[1] * lerp(2.12, 2.08, over), a[2] * lerp(1.26, 2.1, over)); const gl = U.uSunC.value, gy = Math.max(U.uSun.value.y, 0);
   U.uDown.value.set((gl.x * gy + a[0]) * .15, (gl.y * gy + a[1]) * .145, (gl.z * gy + a[2]) * .12);
   U.uNight.value = smooth(1.5, -5, env.el);
-  const lum = (gl.x * .3 + gl.y * .59 + gl.z * .11) * gy * .8 + (a[0] * .3 + a[1] * .59 + a[2] * .11); env.exposure = Math.pow(1.75 / Math.max(lum, .012), .86) * .92 * (1 - .46 * night) * (1 - .12 * smooth(20, 4, env.el));
+  const lum = (gl.x * .3 + gl.y * .59 + gl.z * .11) * gy * .8 + (a[0] * .3 + a[1] * .59 + a[2] * .11); env.exposure = Math.pow(1.75 / Math.max(lum, .012), .86) * 1.1 * (1 - .46 * night) * (1 - .12 * smooth(20, 4, env.el));
 }
 
 // 구름: 하늘 반구를 한 장으로 펼쳐 조금씩 촘촘하게 그려 두고, 두 장을 겹쳐 넘긴다
@@ -73,7 +73,7 @@ function noise3(n = 64) { // 이어지는 입체 무늬: r=뭉게뭉게한 덩�
 const CLD = { uCl0: { value: null }, uCl1: { value: null }, uClM: { value: 1 } };
 export class Clouds {
   constructor(gl, q) {
-    this.gl = gl; const w = q.id === 'high' ? 2560 : q.id === 'mid' ? 1792 : 1024, h = w * .3 | 0; this.w = w; this.h = h; this.n = q.id === 'low' ? 32 : 24;
+    this.gl = gl; const w = q.id === 'high' ? 3584 : q.id === 'mid' ? 2560 : 1280, h = w * .3 | 0; this.w = w; this.h = h; this.n = 48; // 한 번에 한 줄씩, 48번에 나눠 그린다
     this.rt = [0, 1, 2].map(() => { const r = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false }); r.texture.wrapS = THREE.RepeatWrapping; return r; }); this.cam = { value: new THREE.Vector3() }; this.i = -1; this.w0 = { value: new THREE.Vector3() };
     this.m = mat({ depthTest: false, depthWrite: false, uniforms: { uCC: this.cam, uW: this.w0, uN3: { value: noise3(q.id === 'low' ? 32 : 64) } }, defines: { ST: q.id === 'high' ? 72 : q.id === 'mid' ? 52 : 34 }, vs: QVS, fs: `precision highp sampler3D;in vec2 v;uniform vec3 uCC,uW;uniform sampler3D uN3;
     const float B0=1900.,TH=1500.;
@@ -154,8 +154,8 @@ export class Post {
   }
   size(w, h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, samples: this.q.msaa }); if (this.aoOn) { this.rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType); this.rt.depthTexture.minFilter = this.rt.depthTexture.magFilter = THREE.NearestFilter; this.a?.forEach(r => r.dispose()); const k = this.q.id === 'high' ? 1.5 : 2; this.a = [0, 1].map(() => new THREE.WebGLRenderTarget(w / k | 0, h / k | 0, { type: THREE.HalfFloatType, depthBuffer: false })); } this.b?.forEach(r => r.dispose()); this.b = []; let a = w, c = h; for (let i = 0; i < 5; i++) { a = Math.max(2, a >> 1); c = Math.max(2, c >> 1); this.b.push(new THREE.WebGLRenderTarget(a, c, { type: THREE.HalfFloatType, depthBuffer: false })); } this.w = w; this.h = h; }
   run(out = null, cam) { const { gl, b } = this; gl.autoClear = false; const fu = this.fin.uniforms; fu.aoK.value = 0;
-    if (this.aoOn && cam) { const [A, B] = this.a, u = this.aom.uniforms, th = Math.tan(cam.fov * Math.PI / 360); u.t.value = this.rt.depthTexture; u.px.value.set(1 / this.w, 1 / this.h); u.cp.value.set(cam.near, cam.far, th * cam.aspect, th); pass(gl, this.aom, A); const w = this.blur.uniforms; w.px.value.set(1 / A.width, 1 / A.height); w.t.value = A.texture; w.dir.value.set(1, 0); pass(gl, this.blur, B); w.t.value = B.texture; w.dir.value.set(0, 1); pass(gl, this.blur, A); fu.ao.value = A.texture; fu.aoK.value = 1; } let s = this.rt; this.down.uniforms.ex.value = env.exposure;
+    if (this.aoOn && cam) { const [A, B] = this.a, u = this.aom.uniforms, th = Math.tan(cam.fov * Math.PI / 360); u.t.value = this.rt.depthTexture; u.px.value.set(1 / this.w, 1 / this.h); u.cp.value.set(cam.near, cam.far, th * cam.aspect, th); pass(gl, this.aom, A); const w = this.blur.uniforms; w.px.value.set(1 / A.width, 1 / A.height); w.t.value = A.texture; w.dir.value.set(1, 0); pass(gl, this.blur, B); w.t.value = B.texture; w.dir.value.set(0, 1); pass(gl, this.blur, A); fu.ao.value = A.texture; fu.aoK.value = 1; } let s = this.rt; this.down.uniforms.ex.value = env.exposure * env.ad;
     b.forEach((r, i) => { this.down.uniforms.t.value = s.texture; this.down.uniforms.px.value.set(1 / s.width, 1 / s.height); this.down.uniforms.f.value = i ? 0 : 1; pass(gl, this.down, r); s = r; });
     for (let i = b.length - 1; i > 0; i--) { this.up.uniforms.t.value = b[i].texture; this.up.uniforms.px.value.set(1 / b[i].width, 1 / b[i].height); pass(gl, this.up, b[i - 1]); }
-    const u = this.fin.uniforms; u.t.value = this.rt.texture; u.b.value = b[0].texture; u.px.value.set(1 / this.w, 1 / this.h); u.ex.value = env.exposure * (1 - .17 * Math.min(1, U.uSnow.value)); u.tm.value = U.uTime.value % 7; pass(gl, this.fin, out); gl.autoClear = true; }
+    const u = this.fin.uniforms; u.t.value = this.rt.texture; u.b.value = b[0].texture; u.px.value.set(1 / this.w, 1 / this.h); u.ex.value = env.exposure * env.ad * (1 - .17 * Math.min(1, U.uSnow.value)); u.tm.value = U.uTime.value % 7; pass(gl, this.fin, out); gl.autoClear = true; }
 }

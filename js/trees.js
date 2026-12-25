@@ -2,6 +2,7 @@
 import { THREE, U, W, mat, rnd, clamp, image, tex, ter } from './core.js';
 import { DEC } from './decal.js';
 import { roads } from './decal.js';
+import { onRing } from './rotary.js';
 const TYPES = 5, AZ = 8, EL = [8, 32, 62], STATES = 2; // 0 참나무 1 소나무 2 잣나무·낙엽송 3 느티·벚 4 버드나무
 function leafTex() { // 잎뭉치 그림: 넓은잎 / 바늘잎 / 잔잎 / 늘어진 잎
   const s = 256, c = document.createElement('canvas'); c.width = s * 4; c.height = s; const x = c.getContext('2d'); let k = 1;
@@ -25,39 +26,64 @@ function grow(type, cards) {
   for (let i = 0; i < cards; i++) { const t = tips[Math.floor(R() * tips.length)], p = t.clone().add(V((R() - .5) * .07, (R() - .5) * .05, (R() - .5) * .07)); if (type === 4) p.y -= R() * .20; const out = p.clone().sub(cc).normalize(), n = out.clone().add(V((R() - .5) * 1.3, (R() - .5) * 1.3 + (type === 1 ? .5 : 0), (R() - .5) * 1.3)).normalize(); const u = V(0, 1, 0).cross(n).normalize(), w = n.clone().cross(u), a = type === 4 ? 0 : R() * 6.28, s = sz * (.7 + .6 * R()); const e1 = u.clone().multiplyScalar(Math.cos(a)).addScaledVector(w, Math.sin(a)), e2 = u.clone().multiplyScalar(-Math.sin(a)).addScaledVector(w, Math.cos(a)); const o = P.length / 3; for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const q = p.clone().addScaledVector(e1, x * s * .5).addScaledVector(e2, y * s * (type === 4 ? .85 : .5)); P.push(q.x, q.y, q.z); const nn = out.clone().multiplyScalar(1.4).add(q.clone().sub(cc).multiplyScalar(1.5)).normalize().addScaledVector(n.dot(out) < 0 ? n.clone().negate() : n, .55).normalize(); N.push(nn.x, nn.y, nn.z); UV.push((lt + x * .5 + .5) / 4, .5 - y * .5); } I.push(o, o + 1, o + 2, o, o + 2, o + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(N), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UV), 2)); g.setIndex(I); g.userData.wood = wood; g.userData.cy = c.y; return g;
 }
-const TR = { uAtA: { value: null }, uAtN: { value: null }, uFace: { value: new THREE.Vector3() }, uEver: { value: null }, uLeafT: { value: null }, uTrFade: { value: 1 } };
+const TR = { uAtA: { value: null }, uAtN: { value: null }, uFace: { value: new THREE.Vector3() }, uEver: { value: null }, uLeafT: { value: null }, uTrFade: { value: 1 }, uNear: { value: new THREE.Vector3() } }; // uNear: 진짜 모형으로 그리는 동그라미(x, z, 반지름)
 // 나무 색: 그 자리 위성 색을 바탕으로 계절·종류를 더한다
-const TCOL = `uniform sampler2D uEver;uniform vec3 uFace;
- vec3 leafCol(vec2 p,float ty,float h,out float bare){vec3 m=macroL(wuv(p),1.5);float ev=(ty==1.||ty==2.)?1.:0.;float s=uSeason;vec3 c;
+const TCOL = `uniform sampler2D uEver;uniform vec3 uFace;uniform highp sampler2DArray uDA,uWA;uniform vec3 uDB[4];
+ vec3 gcol(vec2 p){for(int i=1;i<3;i++){vec2 u=(p-uDB[i].xy)/uDB[i].z;if(max(abs(u.x),abs(u.y))<.47){vec4 q=textureLod(uDA,vec3(u+.5,float(i)),max(0.,log2(5.*float(textureSize(uDA,0).x)/uDB[i].z)));if(q.a<.3)return q.rgb*q.rgb;}}return macroL(wuv(p),.5);}
+ float cano(vec2 p){for(int i=1;i<3;i++){vec2 u=(p-uDB[i].xy)/uDB[i].z;if(max(abs(u.x),abs(u.y))<.47)return textureLod(uWA,vec3(u+.5,float(i)),max(0.,log2(3.*float(textureSize(uWA,0).x)/uDB[i].z))).b*32.;}return textureLod(uLand,wuv(p),0.).r*32.;}
+ float vnz(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);}
+ vec3 leafCol(vec2 p,float ty,float h0,out float bare){vec3 m=gcol(p);float gr=vnz(p*.0113)*.58+vnz(p*.043+7.)*.42,h=clamp(mix(h0,gr*1.5-.25,ty==3.||ty==4.?0.:.45),0.,1.);float ev=(ty==1.||ty==2.)?1.:0.;float s=uSeason;vec3 c;
   vec3 su=mix(vec3(.050,.092,.022),vec3(.078,.118,.028),h);if(ty==1.)su=vec3(.040,.072,.026);if(ty==2.)su=vec3(.032,.062,.028);if(ty==4.)su=vec3(.095,.135,.035);
   bare=0.;c=su;
   if(s<.4){if(ev<.5){c=mix(vec3(.13,.19,.045),vec3(.10,.16,.05),h);bare=smoothstep(.98,1.08,m.r/max(m.g,.001))*step(.5,1.-step(2.5,ty));if(ty==3.){c=mix(vec3(.62,.40,.44),vec3(.72,.55,.57),h);}}}
   else if(s>1.5&&s<2.5){if(ev<.5){vec3 a=mix(vec3(.34,.17,.035),vec3(.30,.075,.025),smoothstep(.35,.75,h));a=mix(a,vec3(.42,.29,.04),step(.8,h));if(ty==3.)a=mix(vec3(.45,.20,.04),vec3(.42,.10,.03),h);c=mix(a,su*1.1,step(h,.22)*.7);bare=step(1.25,m.r/max(m.g,.001))*step(.6,h);}}
   else if(s>=2.5){if(ev<.5){c=vec3(.12,.085,.06);bare=1.;}else c*=vec3(1.,.93,.85);}
+  
+  #ifndef LIST
   float ml=dot(m,vec3(.33)),cl=dot(c,vec3(.33));if(ty<3.&&bare<.5)c=mix(c,m*clamp(cl/max(ml,.004),.6,1.3),s>1.5&&s<2.5?.62:.45);
-  float hu=fract(h*13.3);c*=mix(vec3(.90,1.,.92),vec3(1.14,1.02,.86),hu);return c*(.80+.36*fract(h*7.7));}`;
-const TVS = `in vec2 position;in vec2 cell;uniform vec4 uBlk;uniform vec3 uRng;out vec2 uv;out vec3 wp;flat out vec4 tint;flat out float vb;flat out mat3 fr;
- uniform highp sampler2DArray uDA;uniform vec3 uDB[4];
+  #endif
+  
+  float hu=fract(h0*13.3)*.45+gr*.55;c*=mix(vec3(.80,.94,.96),vec3(1.24,1.09,.74),smoothstep(.15,.85,hu));return c*(.78+.40*fract(h0*7.7));}`;
+const TVS = `in vec2 position;in vec2 cell;uniform vec4 uBlk;uniform vec3 uRng,uNear;out vec2 uv;out vec3 wp;flat out vec4 tint;flat out float vb;flat out mat3 fr;
  float occ(vec2 p){vec2 u=(p-uDB[1].xy)/uDB[1].z;if(max(abs(u.x),abs(u.y))<.47)return textureLod(uDA,vec3(u+.5,1.),1.).a;u=(p-uDB[2].xy)/uDB[2].z;if(max(abs(u.x),abs(u.y))<.47)return textureLod(uDA,vec3(u+.5,2.),0.).a;return 0.;}
  #ifdef LIST
  in vec4 tr;in float tt;
  #endif
- void main(){gl_Position=vec4(0.,0.,-9.,1.);uv=vec2(0.);wp=vec3(0.);tint=vec4(0.);vb=0.;fr=mat3(1.);vec2 p;float H,ty,h;
+ #ifdef PROBE
+ uniform float uOff;flat out vec4 oA,oB;
+ #endif
+ void main(){gl_Position=vec4(0.,0.,-9.,1.);uv=vec2(0.);wp=vec3(0.);tint=vec4(0.);vb=0.;fr=mat3(1.);vec2 p;float H,ty,h,wf=1.; // wf: 옆으로 퍼진 정도(나무 종류 값의 소수 부분)
  #ifdef LIST
-  p=tr.xy;H=tr.z;ty=tt;h=tr.w;if(H<.1)return;float d=distance(vec3(p.x,uCam.y,p.y),uCam);d=max(d,abs(uCam.y-100.)*.6);float fd=1.-smoothstep(uRng.y*.8,uRng.y,d);if(fd<=0.||d<uRng.x)return;
+  p=tr.xy;H=tr.z;ty=floor(tt+.001);wf=1.+fract(tt+.001)*2.;h=tr.w;if(H<.1)return;float d=distance(vec3(p.x,uCam.y,p.y),uCam);d=max(d,abs(uCam.y-100.)*.6);float fd=1.-smoothstep(uRng.y*.8,uRng.y,d);if(fd<=0.||d<uRng.x)return;
  #else
   vec2 c=uBlk.xy+cell;vec2 r=hash2(c*1.37+uBlk.w);p=(c+.12+.76*r)*uBlk.z;h=hash(c+91.7);
   float d=distance(vec3(p.x,hAt(p),p.y),uCam);float fd=smoothstep(uRng.x*.86,uRng.x,d+.01)*(1.-smoothstep(uRng.y*.82,uRng.y,d));if(uRng.x<1.)fd=1.-smoothstep(uRng.y*.82,uRng.y,d);if(fd<=0.)return;
-  vec4 l=textureLod(uLand,wuv(p),0.);H=l.r*32.;float den=smoothstep(2.2,7.,H);if(hash(c+17.)>den*1.02)return;if(occ(p)>.22)return;
-  float ev=textureLod(uEver,wuv(p),0.).r;float q=hash(c+5.5);ty=q<ev*.92+.03?(hash(c+33.)<.72?1.:2.):0.;if(H<5.&&ty==0.&&h>.9)ty=3.;H=clamp(H*(.88+.42*r.x)+1.2,3.,25.);
+  H=cano(p);float den=smoothstep(1.4,3.4,H);if(hash(c+17.)>den*1.02)return;if(occ(p)>.22)return;
+  float ev=textureLod(uEver,wuv(p),0.).r;float q=hash(c+5.5);ty=q<ev*.92+.03?(hash(c+33.)<.72?1.:2.):0.;if(H<5.&&ty==0.&&h>.9&&hAt(p)<380.)ty=3.;H=clamp(H*(.86+.40*r.x)+1.,4.2,25.);
   #ifdef FAR
   H*=1.12;
   #endif
  #endif
-  float bare;vec3 cl=leafCol(p,ty,h,bare);H*=mix(.35,1.,fd);
-  float W=H*1.12;
+  #if !defined(SHADOW)&&!defined(PROBE)
+  if(distance(p,uNear.xy)<uNear.z)return; // 가까운 나무는 모형이 대신한다
+  if(distance(p,uCam.xz)<3.&&uCam.y<hAt(p)+H)return;
+  #endif
+  float bare;vec3 cl=leafCol(p,wf>1.5&&ty>2.5?ty+.5:ty,h,bare);H*=mix(.35,1.,fd);
+  float W=H*1.12*wf;
+  #ifndef LIST
+  {
+  #ifdef FAR
+  float k=max(1.,uBlk.z*1.32/W);W*=k;H*=mix(1.,k,.62);
+  #else
+  float k=max(1.,uBlk.z*mix(1.45,2.1,smoothstep(2.6,5.2,H))/W);W*=k;H*=mix(1.,k,.42); // 키 작은 숲도 위에서 볼 때 틈 없이 이어지게 수관을 넓힌다
+  #endif
+  }
+  #endif
   #ifdef FAR
   W*=1.45;H*=1.2;
+  #endif
+  #ifdef PROBE
+  if(distance(p,uNear.xy)>=uNear.z)return;oA=vec4(p-uNear.xy,H,W);oB=vec4(cl,ty*2.+step(.5,bare)+h*.998);float pi=float(gl_VertexID)+uOff;gl_Position=vec4((vec2(mod(pi,16.),floor(pi/16.))+.5)/vec2(16.,48.)*2.-1.,0.,1.);gl_PointSize=1.;return;
   #endif
   vec3 b=vec3(p.x,hAt(p)-.25,p.y);vec3 cen=b+vec3(0.,H*.5,0.);
   #ifdef SHADOW
@@ -67,7 +93,7 @@ const TVS = `in vec2 position;in vec2 cell;uniform vec4 uBlk;uniform vec3 uRng;o
   #endif
   float yaw=floor(h*8.)*PI*.25;float az=atan(vd.z,vd.x)-yaw;float ai=floor(az/(PI*.25)+.5);float el=asin(clamp(vd.y,-1.,1.))*180./PI;float ei=el<20.?0.:(el<47.?1.:2.);float ea=(ei<.5?8.:(ei<1.5?32.:62.))*PI/180.;
   float a2=ai*PI*.25+yaw;vec3 sd=vec3(cos(a2)*cos(ea),sin(ea),sin(a2)*cos(ea));vec3 rt=normalize(cross(vec3(0.,1.,0.),vd));vec3 up=cross(vd,rt);
-  float bu=max(0.,1.-dot(position,position)*.62);vec3 q3=cen+rt*position.x*W*.5+up*position.y*H*.56+vd*bu*W*.42;wp=q3;
+  float bu=max(0.,1.-dot(position,position)*.62);vec3 q3=cen+rt*position.x*W*.5+up*position.y*mix(H,W/1.12,wf>1.01?vd.y*vd.y:0.)*.56+vd*bu*W*.42/max(1.,wf*.8);wp=q3;
   float row=ty*2.+step(.5,bare);float col=mod(ai,8.);vec2 t=vec2(col+position.x*.5+.5,(row*3.+ei)+position.y*.5+.5);uv=t/vec2(8.,${TYPES * STATES * 3}.);
   // 찍을 때의 축 → 세계 축(몸통 돌림만)
   float cy=cos(yaw),sy=sin(yaw);fr=mat3(cy,0.,sy,0.,1.,0.,-sy,0.,cy);
@@ -86,31 +112,81 @@ const TFS = `in vec2 uv;in vec3 wp;flat in vec4 tint;flat in float vb;flat in ma
   o0=vec4(air(L,wp),al);
  #endif
  }`;
+// 가까운 나무 모형: 빛과 그늘은 꼭짓점에서 셈하고, 조각에서는 잎 그림만 읽는다. a: x, z, 높이, 너비  b: 색, 잎 졌는지+무작위
+const NVS = `in vec3 position,normal;in vec2 uv;in vec4 a,b;out vec2 u;out vec3 li,f0,f1,wp;out float ny;flat out vec3 tc;uniform float uTy;
+ void main(){u=uv;tc=b.rgb;float leaf=step(0.,uv.x),ba=step(1.,b.w),h=fract(b.w)/.998,yaw=floor(h*8.)*PI*.25,cy=cos(yaw),sy=sin(yaw);li=f0=f1=wp=vec3(0.);ny=0.;gl_Position=vec4(0.,0.,-9.,1.);if(leaf*ba>.5)return;
+  vec3 q=position;wp=vec3(a.x+(cy*q.x-sy*q.z)*a.w/1.12,hAt(a.xy)-.25+q.y*a.z,a.y+(sy*q.x+cy*q.z)*a.w/1.12);
+  float t=uTime;wp.xz+=(vec2(sin(t*1.1+a.x*.13+a.y*.07),cos(t*.9+a.x*.09-a.y*.11))*.008+vec2(sin(t*2.7+wp.x*1.3+wp.y),cos(t*2.3+wp.z*1.1+wp.y))*.0028*leaf)*q.y*q.y*a.z;
+  vec3 n=normalize(vec3(cy*normal.x-sy*normal.z,normal.y,sy*normal.x+cy*normal.z)),V=normalize(uCam-wp);ny=n.y;float ao=clamp(.14+length(q.xz)*2.31+max(q.y-.5,0.)*.95,0.,1.),sh=shadow(wp+uSun*2.6,vec3(0.));
+  li=uSunC*(max(dot(n,uSun),0.)*sh+sh*pow(max(dot(-V,uSun),0.),3.)*.55*leaf)+mix(uDown,uUp,n.y*.5+.5)*mix(.42,1.,ao);li*=mix(.62,1.,ao);li+=uSunC*max(uSun.y,0.)*(1.-sh)*mix(.035,.075,leaf);   // 우거진 잎을 뚫고 번지는 빛
+ 
+  f0=air(vec3(0.),wp);f1=air(vec3(1.),wp)-f0;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`;
+const NFS = `in vec2 u;in vec3 li,f0,f1,wp;in float ny;flat in vec3 tc;uniform sampler2D uLeafT;uniform float uTy;
+ void main(){if(wp.y<uClipY)discard;vec4 q=texture(uLeafT,max(u,vec2(0.)));float w=fwidth(q.a),al=1.,g;vec3 c;
+  if(u.x>-.001){al=clamp((q.a-.5)/max(w,.02)+.5,0.,1.);if(al<.06)discard;g=q.r/max(q.a,.5);c=tc*(.30+1.25*g*g+.12*g);}
+  else{float r=textureLod(uNoise,vec2((wp.x+wp.z)*2.3,wp.y*.31),0.).b*.6+textureLod(uNoise,vec2((wp.x-wp.z)*5.1,wp.y*.9),0.).g*.4;g=.7;c=mix(vec3(.115,.090,.068),vec3(.17,.095,.058),uTy==1.?.7:0.)*(.30+1.35*r);if(uTy==3.)c*=vec3(.92,.92,.96);}
+  if(uSnow>.0)c=mix(c,vec3(.72,.75,.80),clamp(uSnow*.95*smoothstep(.3,.95,ny)*(.35+.65*g),0.,.72));
+  o0=vec4(c*li*f1+f0,al);}`;
 export class Trees {
   constructor(gl, q, ever) {
     this.q = q; this.scene = new THREE.Group(); TR.uEver.value = tex(ever); this.atlas(gl, q); const qd = new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]);
     const n = 64, cells = new Float32Array(n * n * 2); for (let i = 0; i < n * n; i++) { cells[i * 2] = i % n; cells[i * 2 + 1] = i / n | 0; }
     this.geo = new THREE.InstancedBufferGeometry(); this.geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); this.geo.setAttribute('position', new THREE.BufferAttribute(qd, 2)); this.geo.setIndex([0, 1, 2, 0, 2, 3]); this.geo.setAttribute('cell', new THREE.InstancedBufferAttribute(cells, 2)); this.geo.instanceCount = n * n; { const G = this.geo, d = new THREE.InstancedBufferGeometry(), P = [], I = []; for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) P.push(i - 1, j - 1); for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const a = j * 3 + i; (i ^ j) ? I.push(a, a + 1, a + 3, a + 1, a + 4, a + 3) : I.push(a, a + 1, a + 4, a, a + 4, a + 3); } d.boundingSphere = G.boundingSphere; d.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 2)); d.setIndex(I); d.setAttribute('cell', G.attributes.cell); d.instanceCount = n * n; this.dome = d; }
+    this.gl = gl; this.all = []; this.initNear();
     this.n = n; const [a, b, c] = q.treeR; this.rings = [{ sp: 5.2, r0: 0, r1: a, far: 0 }, { sp: 8.6, r0: a, r1: b, far: 0 }, { sp: 17, r0: b, r1: c, far: 1 }]; this.pool = this.rings.map(() => []); this.box = new THREE.Box3(); DEC.uTr.value = b * .95; this.lists = [];
   }
-  mats(defs, un) { const o = { uniforms: { ...TR, uDA: DEC.uDA, uDB: DEC.uDB, ...un }, side: THREE.DoubleSide }; const m = mat({ ...o, defines: defs, vs: TCOL + TVS, fs: TFS }); m.alphaToCoverage = this.q.msaa > 0; const s = mat({ ...o, defines: { ...defs, SHADOW: 1 }, vs: TCOL + TVS, fs: TFS }); return [m, s]; }
+  mats(defs, un) { const o = { uniforms: { ...TR, uDA: DEC.uDA, uWA: DEC.uWA, uDB: DEC.uDB, ...un }, side: THREE.DoubleSide }; const m = mat({ ...o, defines: defs, vs: TCOL + TVS, fs: TFS }); m.alphaToCoverage = this.q.msaa > 0; const s = mat({ ...o, defines: { ...defs, SHADOW: 1 }, vs: TCOL + TVS, fs: TFS }); return [m, s]; }
   atlas(gl, q) {
     const T = q.id === 'low' ? 112 : q.id === 'mid' ? 168 : 224, w = AZ * T, rows = TYPES * STATES * 3, h = rows * T; const rt = new THREE.WebGLRenderTarget(w, h, { count: 2, depthBuffer: true, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 2 }); rt.textures.forEach(t => { t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; });
     const lt = leafTex(); TR.uLeafT.value = lt; this.models = []; const m = new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, side: THREE.DoubleSide, uniforms: { t: { value: lt } }, vertexShader: 'precision highp float;in vec3 position,normal;in vec2 uv;uniform mat4 projectionMatrix,modelViewMatrix;out vec3 n,p;out vec2 u;void main(){n=normal;p=position;u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader: 'precision highp float;in vec3 n,p;in vec2 u;uniform sampler2D t;layout(location=0) out vec4 a;layout(location=1) out vec4 b;void main(){float g=.6,l=0.;if(u.x>=0.){vec4 q=texture(t,u);if(q.a<.5)discard;g=q.r/max(q.a,.5);l=1.;}else g=.5+.4*fract(sin(dot(floor(p.xy*90.),vec2(12.9,78.2)))*437.5);float r=length(p.xz)*2.2;float ao=clamp(.14+r*1.05+max(p.y-.5,0.)*.95,0.,1.);ao*=.8+.2*fract(sin(dot(floor(p.xyz*14.),vec3(12.9,78.2,37.7)))*437.5);a=vec4(g,ao,0.,1.);b=vec4(normalize(n)*.5+.5,l);}' });
     const sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-.56, .56, .56, -.56, 0, 6), me = new THREE.Mesh(new THREE.BufferGeometry(), m); me.frustumCulled = false; sc.add(me); gl.setRenderTarget(rt); const cc = gl.getClearColor(new THREE.Color()), ca = gl.getClearAlpha(); gl.setClearColor(0, 0); gl.clear(); const ac = gl.autoClear; gl.autoClear = false;
-    for (let t = 0; t < TYPES; t++) { const g = grow(t, [4600, 3000, 2600, 5200, 3400][t]); this.models.push(grow(t, [300, 260, 330, 380, 380][t])); for (let s = 0; s < STATES; s++) { me.geometry = g; g.setDrawRange(0, s && t !== 1 && t !== 2 ? g.userData.wood : Infinity); for (let e = 0; e < 3; e++) for (let a = 0; a < AZ; a++) { const A = a * Math.PI / 4, E = EL[e] * Math.PI / 180, d = new THREE.Vector3(Math.cos(A) * Math.cos(E), Math.sin(E), Math.sin(A) * Math.cos(E)); cam.position.set(0, .5, 0).addScaledVector(d, 3); cam.lookAt(0, .5, 0); cam.updateMatrixWorld(); const row = (t * 2 + s) * 3 + e; rt.viewport.set(a * T, row * T, T, T); rt.scissor.copy(rt.viewport); rt.scissorTest = true; gl.setRenderTarget(rt); gl.render(sc, cam); } } }
+    for (let t = 0; t < TYPES; t++) { const g = grow(t, [4600, 3000, 2600, 5200, 3400][t]); this.models.push(grow(t, (q.id === 'low' ? [420, 300, 420, 420, 420] : [900, 560, 760, 900, 800])[t])); for (let s = 0; s < STATES; s++) { me.geometry = g; g.setDrawRange(0, s && t !== 1 && t !== 2 ? g.userData.wood : Infinity); for (let e = 0; e < 3; e++) for (let a = 0; a < AZ; a++) { const A = a * Math.PI / 4, E = EL[e] * Math.PI / 180, d = new THREE.Vector3(Math.cos(A) * Math.cos(E), Math.sin(E), Math.sin(A) * Math.cos(E)); cam.position.set(0, .5, 0).addScaledVector(d, 3); cam.lookAt(0, .5, 0); cam.updateMatrixWorld(); const row = (t * 2 + s) * 3 + e; rt.viewport.set(a * T, row * T, T, T); rt.scissor.copy(rt.viewport); rt.scissorTest = true; gl.setRenderTarget(rt); gl.render(sc, cam); } } }
     rt.viewport.set(0, 0, w, h); rt.scissorTest = false; gl.setRenderTarget(null); gl.autoClear = ac; gl.setClearColor(cc, ca); TR.uAtA.value = rt.textures[0]; TR.uAtN.value = rt.textures[1]; this.rt = rt;
   }
   // 한 그루씩 자리를 정한 나무(가로수, 명소의 나무): [x,z,높이,종류]
-  list(a, far = 3200, sh, own) { if (!a.length) return; const g = new THREE.InstancedBufferGeometry(), tr = new Float32Array(a.length * 4), tt = new Float32Array(a.length); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); a.forEach((t, i) => { tr.set([t[0], t[1], t[2], rnd(i * 7 + 3)], i * 4); tt[i] = t[3]; }); g.setAttribute('position', this.dome.attributes.position); g.setIndex(this.dome.index); g.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(a.length * 2), 2)); g.setAttribute('tr', new THREE.InstancedBufferAttribute(tr, 4)); g.setAttribute('tt', new THREE.InstancedBufferAttribute(tt, 1)); g.instanceCount = a.length; const [m, s] = this.mats({ LIST: 1 }, { uBlk: { value: new THREE.Vector4() }, uRng: { value: new THREE.Vector3(0, Math.min(far, this.q.treeR[2]), 0) } }); const me = new THREE.Mesh(g, m); me.frustumCulled = false; this.scene.add(me); sh?.add(me, s); if (!own) this.lists.push([g, a]); return me; }
-  clear(f) { for (const [g, a] of this.lists) { const t = g.attributes.tr; a.forEach((q, i) => t.array[i * 4 + 2] = f && f(q[0], q[1], 1) ? 0 : q[2]); t.needsUpdate = true; } } // 시설이 선 자리의 가로수는 비운다
-  update(cam, fr, sh) {
-    const p = cam.position, gy = ter.at(p.x, p.z), up = p.y - gy; let tot = 0; this.rings.forEach((r, k) => { const bs = r.sp * this.n, pool = this.pool[k]; let u = 0; if (up < r.r1) { const R = Math.sqrt(Math.max(r.r1 * r.r1 - Math.max(0, up - 250) ** 2, 0)), x0 = Math.floor((p.x - R) / bs), x1 = Math.floor((p.x + R) / bs), z0 = Math.floor((p.z - R) / bs), z1 = Math.floor((p.z + R) / bs);
+  list(a, far = 3200, sh, own) { if (!a.length) return; const g = new THREE.InstancedBufferGeometry(), tr = new Float32Array(a.length * 4), tt = new Float32Array(a.length); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); a.forEach((t, i) => { tr.set([t[0], t[1], t[2], rnd(i * 7 + 3)], i * 4); tt[i] = t[3]; }); g.setAttribute('position', this.dome.attributes.position); g.setIndex(this.dome.index); g.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(a.length * 2), 2)); g.setAttribute('tr', new THREE.InstancedBufferAttribute(tr, 4)); g.setAttribute('tt', new THREE.InstancedBufferAttribute(tt, 1)); g.instanceCount = a.length; const [m, s] = this.mats({ LIST: 1 }, { uBlk: { value: new THREE.Vector4() }, uRng: { value: new THREE.Vector3(0, Math.min(far, this.q.treeR[2]), 0) }, ...own?.un }); const me = new THREE.Mesh(g, m); me.frustumCulled = false; this.scene.add(me); sh?.add(me, s); if (own?.un) return me; this.all.push([me, tr, tt]); if (this.nr) this.nr.stale = 1; if (!own) this.lists.push([g, a]); return me; }
+  // 로터리 가운데처럼 눈에 띄는 나무: 멀리서는 그림으로, 가까이서는 늘 모형으로 세운다
+  stars(a, sh) {
+    if (!a.length) return; const id = this.q.id, R = { low: 170, mid: 340, high: 600 }[id] || 300, un = { uNear: { value: new THREE.Vector3(1e9, 0, R) } }, me = this.list(a, 3200, sh, { un }), T = {}; a.forEach((t, i) => (T[Math.floor(t[3] + .001)] ||= []).push(i));
+    const ms = Object.entries(T).map(([t, L]) => { const g0 = grow(+t, { low: 420, mid: 1100, high: 1900 }[id] || 900), g = new THREE.InstancedBufferGeometry(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index); for (const k of ['a', 'b']) g.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(L.length * 4), 4)); g.instanceCount = 0; const m = mat({ side: THREE.DoubleSide, uniforms: { uLeafT: TR.uLeafT, uTy: { value: +t } }, vs: NVS, fs: NFS }); m.alphaToCoverage = this.q.msaa > 0; const e = new THREE.Mesh(g, m); e.frustumCulled = false; e.visible = false; this.scene.add(e); return [+t, L, e]; });
+    this.star = { a, me, un, R, ms, x: 1e9, z: 0, s: -1 };
+  }
+  starUp(p) {
+    const S = this.star; if (!S) return; const v = U.uSeason.value, s = v < .4 ? 0 : v < 1.5 ? 1 : v < 2.5 ? 2 : 3; if (S.s === s && !S.stale && Math.hypot(p.x - S.x, p.z - S.z) < S.R * .06) return; S.s = s; S.x = p.x; S.z = p.z; S.stale = 0; S.un.uNear.value.set(p.x, p.z, S.R); const mix = (a, b, t) => a.map((q, i) => q + (b[i] - q) * t), f1 = q => q - Math.floor(q);
+    for (const [t, L, e] of S.ms) { const A = e.geometry.attributes.a, B = e.geometry.attributes.b; let c = 0; for (const i of L) { const q = S.a[i]; if (Math.hypot(q[0] - p.x, q[1] - p.z) >= S.R || this.sf?.(q[0], q[1], 1)) continue; const h = rnd(i * 7 + 3), wf = 1 + (q[3] - t) * 2; let k = t === 1 ? [.044, .076, .026] : mix([.050, .092, .022], [.078, .118, .028], h), bare = 0; if (t !== 1) { if (s === 0) k = wf > 1.5 ? mix([.13, .19, .045], [.10, .16, .05], h) : mix([.62, .40, .44], [.72, .55, .57], h); else if (s === 2) k = mix([.36, .17, .035], [.32, .085, .025], h); else if (s === 3) { k = [.12, .085, .06]; bare = 1; } } else if (s === 3) k = [.044, .070, .022];
+        const z = mix([.80, .94, .96], [1.24, 1.09, .74], .3 + .4 * f1(h * 13.3)), g = .80 + .34 * f1(h * 7.7); A.array.set([q[0], q[1], q[2], q[2] * 1.12 * wf], c * 4); B.array.set([k[0] * z[0] * g, k[1] * z[1] * g, k[2] * z[2] * g, bare + h * .998], c * 4); c++; } A.needsUpdate = B.needsUpdate = true; e.geometry.instanceCount = c; e.visible = c > 0; }
+  }
+  clear(f) { this.sf = f; if (this.star) this.star.stale = 1; for (const [g, a] of this.lists) { const t = g.attributes.tr; a.forEach((q, i) => t.array[i * 4 + 2] = f && f(q[0], q[1], 1) ? 0 : q[2]); t.needsUpdate = true; } if (this.nr) this.nr.stale = 1; } // 시설이 선 자리의 가로수는 비운다
+  // 걷거나 낮게 볼 때: 둘레의 나무 자리를 그래픽 카드로 셈해 되읽고, 종류마다 모형을 그 자리에 세운다
+  initNear() {
+    const gl = this.gl, q = this.q; this.nr = null; if (!gl.extensions.has('EXT_color_buffer_float')) return; const R = { low: 15, mid: 23, high: 34 }[q.id] || 20, n = 256;
+    const rt = new THREE.WebGLRenderTarget(16, 48, { count: 2, type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: false }), scene = new THREE.Scene(), uN = { value: new THREE.Vector3(0, 0, R) }, base = { ...TR, uDA: DEC.uDA, uWA: DEC.uWA, uDB: DEC.uDB, uNear: uN, uRng: { value: new THREE.Vector3(0, 1e6, 0) } }, fs = 'flat in vec4 oA,oB;layout(location=1) out vec4 o1;void main(){o0=oA;o1=oB;}';
+    const pts = [0, 1].map(k => { const g = new THREE.BufferGeometry(), c = new Float32Array(n * 2); if (!k) for (let i = 0; i < n; i++) { c[i * 2] = i % 16; c[i * 2 + 1] = i >> 4; } g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 2), 2)); g.setAttribute('cell', new THREE.BufferAttribute(c, 2)); if (k) { g.setAttribute('tr', new THREE.BufferAttribute(new Float32Array(n * 4), 4)); g.setAttribute('tt', new THREE.BufferAttribute(new Float32Array(n), 1)); } g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); const m = new THREE.Points(g, mat({ uniforms: { ...base, uOff: { value: k * n }, uBlk: { value: new THREE.Vector4(0, 0, 5.2, 0) } }, defines: k ? { PROBE: 1, LIST: 1 } : { PROBE: 1 }, vs: TCOL + TVS, fs, depthTest: false, depthWrite: false })); m.frustumCulled = false; scene.add(m); return m; });
+    const mesh = this.models.map((g0, t) => { const g = new THREE.InstancedBufferGeometry(); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e9); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index); for (const k of ['a', 'b']) { const at = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); at.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, at); } g.instanceCount = 0; const m = mat({ side: THREE.DoubleSide, uniforms: { uLeafT: TR.uLeafT, uTy: { value: t } }, vs: NVS, fs: NFS }); m.alphaToCoverage = q.msaa > 0; const e = new THREE.Mesh(g, m); e.frustumCulled = false; e.visible = false; this.scene.add(e); return e; });
+    this.nr = { R, uN, rt, scene, cam: new THREE.Camera(), pts, mesh, b: [new Float32Array(16 * 48 * 4), new Float32Array(16 * 48 * 4)], on: 0, busy: 0, stale: 0, x: 1e9, z: 0, t: 0, bad: 0 };
+  }
+  nearOff() { const n = this.nr; if (n?.on) { n.on = 0; TR.uNear.value.z = 0; for (const m of n.mesh) m.visible = false; } }
+  near(p, up, full) {
+    const n = this.nr; if (!n || n.bad > 2) return; if (up > n.R + 6) return this.nearOff(); const now = performance.now(), fade = U.uColM.value > .001; if (n.busy || !full && n.on && Math.hypot(p.x - n.x, p.z - n.z) < 3.5 && !((n.stale || fade) && now - n.t > 600)) return;
+    const gl = this.gl, x = p.x, z = p.z, R = n.R, [g, l] = n.pts, tr = l.geometry.attributes.tr, tt = l.geometry.attributes.tt; n.stale = 0; n.t = now; n.uN.value.set(x, z, R); g.material.uniforms.uBlk.value.set(Math.floor(x / 5.2) - 8, Math.floor(z / 5.2) - 8, 5.2, 0); let c = 0;
+    this.all = this.all.filter(e => e[0].parent); for (const [, a, t] of this.all) for (let i = 0, k = 0; k < t.length && c < 256; i += 4, k++) if (a[i + 2] > .1 && Math.abs(a[i] - x) < R && Math.abs(a[i + 1] - z) < R) { tr.array.set(a.subarray(i, i + 4), c * 4); tt.array[c++] = t[k]; }
+    tr.needsUpdate = tt.needsUpdate = true; l.geometry.setDrawRange(0, c); l.visible = c > 0;
+    const o = gl.getRenderTarget(), cc = gl.getClearColor(new THREE.Color()), ca = gl.getClearAlpha(), ac = gl.autoClear; gl.autoClear = false; gl.setRenderTarget(n.rt); gl.setClearColor(0, 0); gl.clear(true, false, false); gl.render(n.scene, n.cam); gl.setRenderTarget(o); gl.setClearColor(cc, ca); gl.autoClear = ac;
+    if (full) { n.b.forEach((b, i) => gl.readRenderTargetPixels(n.rt, 0, 0, 16, 48, b, undefined, i)); this.stand(x, z); return; }
+    n.busy = 1; Promise.all(n.b.map((b, i) => gl.readRenderTargetPixelsAsync(n.rt, 0, 0, 16, 48, b, undefined, i))).then(() => { n.busy = 0; if (n.want) this.stand(x, z); }).catch(() => { n.busy = 0; n.bad++; });
+  }
+  stand(x, z) {
+    const n = this.nr, [A, B] = n.b, c = [0, 0, 0, 0, 0], at = n.mesh.map(m => [m.geometry.attributes.a, m.geometry.attributes.b]);
+    for (let i = 0; i < A.length; i += 4) { if (!(A[i + 2] > .1)) continue; const w = B[i + 3], t = Math.min(4, w / 2 | 0), k = c[t]++ * 4; at[t][0].array.set([x + A[i], z + A[i + 1], A[i + 2], A[i + 3]], k); at[t][1].array.set([B[i], B[i + 1], B[i + 2], w - t * 2], k); }
+    n.mesh.forEach((m, t) => { m.geometry.instanceCount = c[t]; m.visible = c[t] > 0; at[t][0].needsUpdate = at[t][1].needsUpdate = true; }); n.x = x; n.z = z; n.on = 1; n.count = c; TR.uNear.value.set(x, z, n.R);
+  }
+  update(cam, fr, sh, full) {
+    const p = cam.position, gy = ter.at(p.x, p.z), up = p.y - gy; this.starUp(p); if (this.nr) { this.nr.want = up <= this.nr.R + 6; this.near(p, up, full); } let tot = 0; this.rings.forEach((r, k) => { const bs = r.sp * this.n, pool = this.pool[k]; let u = 0; if (up < r.r1) { const R = Math.sqrt(Math.max(r.r1 * r.r1 - Math.max(0, up - 250) ** 2, 0)), x0 = Math.floor((p.x - R) / bs), x1 = Math.floor((p.x + R) / bs), z0 = Math.floor((p.z - R) / bs), z1 = Math.floor((p.z + R) / bs);
         for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const cx = clamp(p.x, x * bs, (x + 1) * bs) - p.x, cz = clamp(p.z, z * bs, (z + 1) * bs) - p.z, near = Math.hypot(cx, cz); if (near > R) continue; const fx = Math.max(Math.abs(x * bs - p.x), Math.abs((x + 1) * bs - p.x)), fz = Math.max(Math.abs(z * bs - p.z), Math.abs((z + 1) * bs - p.z)); if (Math.hypot(fx, fz, up) < r.r0 * .86) continue;
           const y = ter.at((x + .5) * bs, (z + .5) * bs); this.box.min.set(x * bs, y - 160, z * bs); this.box.max.set((x + 1) * bs, y + 190, (z + 1) * bs); const vis = !fr || fr.intersectsBox(this.box); if (!vis && !(k === 0 && near < 260)) continue;
           let m = pool[u]; if (!m) { const un = { uBlk: { value: new THREE.Vector4(0, 0, r.sp, k * 13.1) }, uRng: { value: new THREE.Vector3(r.r0, r.r1, 0) } }; const [a, s] = this.mats(r.far ? { FAR: 1 } : {}, un); m = new THREE.Mesh(k === 0 || k === 1 && this.q.id === 'high' ? this.dome : this.geo, a); m.frustumCulled = false; m.userData.un = un; this.scene.add(m); if (k < 2) sh?.add(m, s, k === 0 ? 3 : 2); pool.push(m); } m.visible = true; m.userData.un.uBlk.value.set(x * this.n, z * this.n, r.sp, k * 13.1); u++; } }
       tot += u; for (; u < pool.length; u++) pool[u].visible = false; }); return tot; }
 }
 // 가로수: 시내 큰길 양쪽
-export function streetTrees() { const out = []; let k = 1; for (const r of roads.seg) { if (r.f & 3 || r.k > 4 || r.k < 2 || r.f & 16) continue; const m = r.P[0]; if (Math.hypot(m[0] - 300, m[1] + 100) > 3600) continue; let L = 0, nx = 7; for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], b = r.P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .1) continue; const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; while (nx < L + l) { const t = nx - L, o = (r.w || 9) / 2 + 1.7; for (const s of r.f & 4 ? [1] : [-1, 1]) if (rnd(k++) < .86) out.push([a[0] + ux * t - uz * o * s, a[1] + uz * t + ux * o * s, 6 + rnd(k++) * 3.5, 3]); nx += 11 + rnd(k++) * 2; } L += l; } } return out; }
+export function streetTrees() { const out = []; let k = 1; for (const r of roads.seg) { if (r.f & 3 || r.k > 4 || r.k < 2 || r.f & 16 || r.ring) continue; const m = r.P[0]; if (Math.hypot(m[0] - 300, m[1] + 100) > 3600) continue; let L = 0, nx = 7; for (let i = 1; i < r.P.length; i++) { const a = r.P[i - 1], b = r.P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .1) continue; const ux = (b[0] - a[0]) / l, uz = (b[1] - a[1]) / l; while (nx < L + l) { const t = nx - L, o = (r.w || 9) / 2 + 1.7; for (const s of r.f & 4 ? [1] : [-1, 1]) if (rnd(k++) < .86) { const X = a[0] + ux * t - uz * o * s, Z = a[1] + uz * t + ux * o * s, h = 6 + rnd(k++) * 3.5; if (!onRing(X, Z, 2.2)) out.push([X, Z, h, 3]); } nx += 11 + rnd(k++) * 2; } L += l; } } return out; }

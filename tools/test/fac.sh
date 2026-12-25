@@ -1,0 +1,3 @@
+# 시설 모형을 둘씩 세 묶음으로 찍는다: fac.sh 앞이름 시설,시설,...
+cd /home/user/w; T=$1; X=${3:--700}; Z=${4:-1500}; rm -f $T[1-9].jpg; export Q=mid SZ=640x360 CW=512; i=0; A=(); for k in ${2//,/ }; do i=$((i+1)); A+=("$T$i.jpg" "window.P&&NW.T.remove(P);document.getElementById('ui').style.display='none';at($X,$Z,${D:-300},205,26);window.P=NW.T.place('$k',$X,$Z,{r:.3});await step(2)"); done
+n=$(( (${#A[@]}/2+2)/3*2 )); for s in 0 1 2; do [ $((s*n)) -lt ${#A[@]} ] && timeout 100 python3 u.py "${A[@]:$((s*n)):$n}" & done; wait; bash m.sh $T.jpg $(ls $T[1-9].jpg)

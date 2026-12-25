@@ -1,0 +1,13 @@
+from playwright.sync_api import sync_playwright
+import json
+with sync_playwright() as p:
+    b=p.chromium.launch(executable_path="/opt/pw-browsers/chromium",args=["--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader","--ignore-gpu-blocklist"]);pg=b.new_page(viewport={"width":320,"height":180});pg.set_default_timeout(150000)
+    pg.on("pageerror",lambda e:print("E",str(e)[:400],flush=True));pg.goto("http://localhost:8102/index.html?t=1&q=low");pg.wait_for_function("document.title=='ready'")
+    r=pg.evaluate("""async()=>{const BM=await import('./js/buildings.js'),{roads}=await import('./js/decal.js'),{ter}=await import('./js/core.js');const B=BM.B;
+      const G=new Map(),K=(x,z)=>Math.floor(x/60)*100003+Math.floor(z/60);let ns=0;
+      for(const s of roads.seg){if(s.k>7||s.f&3||s.k==15||s.k==16)continue;const hw=(s.w0||s.w)/2;for(let i=1;i<s.P.length;i++){const a=s.P[i-1],b=s.P[i];const L=Math.hypot(b[0]-a[0],b[1]-a[1]);const e=[a[0],a[1],b[0],b[1],hw,s.k,s.lv||0];const seen=new Set();for(let t=0;t<=L+30;t+=30){const u=Math.min(t/L,1);const k=K(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u);if(seen.has(k))continue;seen.add(k);const q=G.get(k);q?q.push(e):G.set(k,[e])}ns++}}
+      const near=(x,z)=>{let best=1e9,bk=0;for(let a=-1;a<2;a++)for(let c=-1;c<2;c++)for(const e of G.get((Math.floor(x/60)+a)*100003+Math.floor(z/60)+c)||[]){const dx=e[2]-e[0],dz=e[3]-e[1],l=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,((x-e[0])*dx+(z-e[1])*dz)/l));const d=Math.hypot(e[0]+dx*t-x,e[1]+dz*t-z)-e[4];if(d<best)best=d,bk=e[5]}return [best,bk]};
+      const out=[];const n=B.cx.length;for(let i=0;i<n;i++){if(B.t[i*4+3]===1)continue;const c=near(B.cx[i],B.cz[i]);if(c[0]>6)continue;const p=BM.poly(i);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const v of p){x0=Math.min(x0,v[0]);x1=Math.max(x1,v[0]);z0=Math.min(z0,v[1]);z1=Math.max(z1,v[1])}let ins=0,ov=0,kk={};for(let a=0;a<9;a++)for(let b=0;b<9;b++){const x=x0+(x1-x0)*(a+.5)/9,z=z0+(z1-z0)*(b+.5)/9;let h=false;for(let q=0,j=p.length-1;q<p.length;j=q++)if((p[q][1]>z)!==(p[j][1]>z)&&x<(p[j][0]-p[q][0])*(z-p[q][1])/(p[j][1]-p[q][1])+p[q][0])h=!h;if(!h)continue;ins++;const e=near(x,z);if(e[0]<-.3){ov++;kk[e[1]]=(kk[e[1]]||0)+1}}if(ins&&ov/ins>.2)out.push([i,Math.round(B.cx[i]),Math.round(B.cz[i]),+(ov/ins).toFixed(2),Math.round((x1-x0)*(z1-z0)),B.k[i],JSON.stringify(kk)])}
+      return [n,ns,out]}""")
+    json.dump(r[2],open('/tmp/ovr.json','w')); O=r[2]; print(r[:2],len(O),'over .5',sum(o[3]>.5 for o in O),'over .8',sum(o[3]>.8 for o in O))
+    import collections; print(collections.Counter(max(json.loads(o[6]).items(),key=lambda k:k[1])[0] for o in O if o[3]>.4)); print([o for o in O if abs(o[1]+160)<90 and abs(o[2]-74)<90]); b.close()

@@ -1,7 +1,9 @@
 // 손으로 짓는 것들(명소, 다리, 시설, 차)의 공구함
 import { THREE, mat } from './core.js';
-export const M = { PLAIN: 0, TILE: 1, WOOD: 2, DAN: 3, STONE: 4, PLASTER: 5, ROAD: 6, DOOR: 7, GLASS: 8, GLOW: 9, GRASS: 10, FACADE: 12, WOODFLOOR: 13, RAILROAD: 14, METAL: 15, SOLAR: 16, EAVE: 17 };
+export const M = { PLAIN: 0, TILE: 1, WOOD: 2, DAN: 3, STONE: 4, PLASTER: 5, ROAD: 6, DOOR: 7, GLASS: 8, GLOW: 9, GRASS: 10, FACADE: 12, WOODFLOOR: 13, RAILROAD: 14, METAL: 15, SOLAR: 16, EAVE: 17, LEAF: 18 };
 const hx = h => { const c = new THREE.Color(h).convertSRGBToLinear(); return [c.r, c.g, c.b]; };
+export const lin1 = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; }; // 눈으로 고른 빛깔 → 빛의 세기(three.js가 한 번 바꿔 준다)
+export const linKit = () => { const k = new Kit(), f = k.set; k.set = (c, id = 0) => f.call(k, typeof c === 'string' && id !== M.GRASS ? lin1(c) : c, id); return k; };
 export class Kit {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; this.m = new THREE.Matrix4(); this.st = []; this.col = [.5, .5, .5]; this.id = 0; }
   set(col, id = 0) { this.col = typeof col === 'string' ? hx(col) : col; this.id = id; return this; }
@@ -40,11 +42,21 @@ export const KFS = `in vec3 wp;in vec3 vn;in vec2 vu;flat in vec4 vc;uniform flo
   else if(m==8){vec2 q=fract(vu/vec2(1.8,1.6));float fr=max(step(q.x,.05),step(q.y,.06));c=mix(c*.35,vec3(.35),fr*.7);gl=1.-fr;em=uNight*.5*step(.4,hash(floor(vu/vec2(3.6,3.2))));emc=vec3(1.,.8,.52);}
   else if(m==9){em=.25+uNight;emc=c*3.;}
   else if(m==10)c*=.65+.7*n2.b;
-  else if(m==12){vec2 q=vu/vec2(3.2,3.4);vec2 g=fract(q);float w=step(.12,g.x)*step(g.x,.88)*step(.28,g.y)*step(g.y,.82);float id=hash(floor(q));c=mix(c*(.9+.15*nz.r),vec3(.07,.085,.10),w);gl=w;em=w*uNight*step(.5,id);emc=vec3(1.,.72,.4);}
+  else if(m==12&&abs(vn.y)>.5)c=mix(c,vec3(.30,.30,.29),.7)*(.74+.4*nz.b);
+  else if(m==12){vec2 q=vu/vec2(3.2,3.4),g=fract(q),e=min(f/vec2(3.2,3.4),vec2(.12));float k=1.-smoothstep(.34,.8,max(f.x/3.2,f.y/3.4)),id=hash(floor(q));   // 창이 줄지어 난 벽: 창틀, 커튼, 층 사이 띠
+   float w=smoothstep(.13-e.x,.13+e.x,g.x)*smoothstep(.87+e.x,.87-e.x,g.x)*smoothstep(.30-e.y,.30+e.y,g.y)*smoothstep(.83+e.y,.83-e.y,g.y),fr=max(1.-smoothstep(.012,.012+e.x*2.,abs(g.x-.5)),1.-smoothstep(.015,.015+e.y*2.,abs(g.y-.70)));
+   vec3 gs=mix(vec3(.040,.055,.070),vec3(.20,.20,.18),step(.66,id)*step(.52-.3*fract(id*7.),g.y)*.75);c*=.9+.15*nz.r;c*=mix(1.,.86+.2*smoothstep(.02,.06+e.y,g.y),k);c=mix(c,mix(vec3(.045,.055,.066),mix(gs,vec3(.36),fr*.7),k),mix(.42,w,k));gl=mix(.3,w*(1.-fr*.8),k);em=mix(.4,w,k)*uNight*step(.5,id);emc=vec3(1.,.72,.4);}
   else if(m==13){c*=.72+.3*step(.06,fract(vu.y/.28))*(.7+.5*hash(vec2(floor(vu.y/.28),1.)));}
   else if(m==15){c*=.9+.12*nz.r;gl=.35;}
   else if(m==16){vec2 g=fract(vu/vec2(1.,1.7));float e=max(step(g.x,.05),step(g.y,.03));float s=max(step(fract(g.x*6.),.06),step(fract(g.y*10.),.05))*(1.-smoothstep(.05,.2,f.x));c=mix(vec3(.012,.022,.075),vec3(.45),clamp(e+s*.25,0.,1.));gl=1.;}
   else if(m==17){float x=fract(vu.x/.34)-.5;float s=length(vec2(x,vu.y-.12)*vec2(1.,1.25));c=mix(vec3(.05,.16,.12),vec3(.20,.21,.22)*(1.2-1.2*step(s,.07)),step(s,.145));}
+  else if(m==18){float s=uSeason,t=vc.r;vec2 q=abs(N.y)>.55?wp.xz:vec2(wp.x+wp.z,wp.y*1.2+wp.x*.3);vec4 a=noi(q*1.3+vc.g*9.),b=noi(q*4.7+vc.g*5.);float k=1.-smoothstep(.02,.16,length(fwidth(wp)));   // 잎과 꽃. vc.r: 0 늘푸른 나무, 1 철쭉, 2 주황 꽃, 3 보라 꽃, 4 잔디
+   if(t>3.5){vec3 g=mix(vec3(.118,.150,.044),vec3(.084,.132,.036),smoothstep(.4,1.,s));g=mix(g,vec3(.180,.158,.062),smoothstep(1.3,2.,s));g=mix(g,vec3(.262,.196,.112),smoothstep(2.2,3.,s));c=g*(.72+.34*a.b+.30*b.b*k);N=normalize(N+vec3(b.r-.5,0.,b.g-.5)*.5*k);}
+   else{vec3 g=mix(vec3(.060,.108,.026),vec3(.036,.080,.020),smoothstep(.4,1.,s));float f=0.;vec3 fl=vec3(0.);float bare=0.;
+    if(t<.5)g=mix(g,vec3(.045,.066,.026),smoothstep(2.2,3.,s));
+    else if(t<1.5){g=mix(g,vec3(.150,.050,.018),smoothstep(1.4,2.,s)*.75);g=mix(g,vec3(.090,.062,.034),smoothstep(2.2,3.,s)*.85);f=(1.-smoothstep(.2,.7,s))*.92;fl=mix(vec3(.52,.05,.20),vec3(.62,.16,.34),a.r);}
+    else{f=smoothstep(.55,1.,s)*(1.-smoothstep(1.9,2.6,s))*.86;fl=t<2.5?mix(vec3(.72,.20,.008),vec3(.78,.38,.01),step(.55,a.g)):mix(vec3(.30,.06,.36),vec3(.46,.12,.42),a.r);bare=smoothstep(2.2,2.9,s)*.75+(1.-smoothstep(0.,.5,s))*.25;g=mix(g,vec3(.115,.080,.052),bare);}
+    c=mix(g*(.55+.9*b.b),fl*(.7+.6*b.r),f*mix(.72,smoothstep(.30,.52,b.g),k));N=normalize(N+(vec3(b.r,b.b,b.g)-.48)*1.9*k);ao=.42+.58*smoothstep(0.,.8,vu.y+b.b*.3);}}
   if(uSnow>0.)c=mix(c,vec3(.72,.75,.80),clamp(uSnow*1.6*smoothstep(.5,.9,vn.y)*(.5+nz.g*.8),0.,.95));
   if(m==9)c=vc.rgb;
   float sh=shadow(wp,N);vec3 L=lit(c*(1.-uWet*.25),N,sh,ao);

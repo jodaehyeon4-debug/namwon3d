@@ -6,6 +6,7 @@ const PAL = {
   kiwa: ['#4a4d50', '#3f4346', '#54565a', '#494743'], metal: ['#2f5f9b', '#3a6ea8', '#a34a38', '#8f3f34', '#4e6f52', '#6b7076', '#7a4a3a', '#35507a', '#9aa0a5', '#a8543f'], slate: ['#8c8e8b', '#7d7f7d', '#9a978f', '#77716a'], shingle: ['#5b4a42', '#4a4644', '#6d5549', '#3f4a52'],
   flat: ['#5d8f6c', '#4f8562', '#679a77', '#8e9089', '#a2a19a', '#7f817d', '#9c9a92', '#5a8a74'], apt: ['#e6e1d6', '#dcd5c6', '#e9e7e2', '#d3cabb'], fac: ['#c9ced1', '#b5bfc6', '#d9dbd9', '#a9b6bf', '#d2ccbe'], facr: ['#7f95a8', '#9fb0ba', '#6f8aa3', '#b8bfc2', '#5b7f9c', '#8a9a8d'], barn: ['#9db4c4', '#7d99ad', '#b6bcbb', '#8aa58f', '#a98a78'], sch: ['#efe9da', '#e9d9b8', '#e4e2dc', '#d9c4a0'], acc: ['#c8553d', '#3f77a8', '#d99a35', '#4c8a63', '#7f5f94', '#b8485e'], sign: ['#c93a34', '#1f5fa8', '#e2a321', '#2f8a4d', '#ffffff', '#ef7d29', '#243a5e', '#7a3f8c'] };
 for (const k in PAL) PAL[k] = PAL[k].map(hex);
+const kind = q => { const [r, g, b] = q.map(v => (v / 255) ** 2.2), mx = Math.max(r, g, b), sat = 1 - Math.min(r, g, b) / mx, y = .3 * r + .55 * g + .15 * b; return sat > .24 && b >= mx * .985 ? 1 : sat > .2 && g >= mx * .985 ? 2 : sat > .42 && r >= mx * .985 ? 3 : y < .085 ? 4 : y > .3 ? 5 : 0; }; // 0 잿빛 1 파랑 2 초록 3 붉은빛 4 짙은 빛 5 밝은 빛
 const pick = (a, r) => a[Math.min(a.length - 1, r * a.length | 0)];
 let P, N, T, C, D, I, nv;
 const SC = 24;
@@ -21,20 +22,28 @@ function box(o, s0, t0, s1, t1, y0, y1, col, m, id, roof = 7) { const a = o.at(s
 function build(b, ox, oy, oz, near) {
   const { id, c, f, y } = b, R = k => rnd(id * 13 + k), sd = R(1); let p = b.p.map(q => [q[0] - ox, q[1] - oz]); let A = area(p); if (A < 0) { p.reverse(); A = -A; } if (A < 3) return; // 반시계(위에서 본 x,z)
   const yr = y ? y + 1850 : 0, y0 = b.lo - oy - .6, base = b.hi - oy + .15, h = Math.max(b.h, 2.3), top = base + h, fh = Math.max(2.3, h / Math.max(1, f)), o = obb(p), fill = o ? A / o.A : 0, n = p.length;
-  // 겉모습 고르기
-  let wall = 0, wc, roof = 'flat', rc, pitch = .42, over = .45; const dwell = c === 8 || (c === 12 && A < 150), low = h < 8.5;
-  if (c === 7 || (f >= 6 && c !== 9 && c !== 4 && c !== 0)) { wall = 2; wc = pick(PAL.apt, rnd(Math.round(p[0][0] / 180 + ox) * 7 + 5)); rc = hex0; roof = 'flat'; }
+  // 겉모습 고르기. 지붕 색은 위성사진에서 뽑은 진짜 색(b.r)이고, 모양과 재료는 색·지은 해·쓰임새로 짐작한다
+  let wall = 0, wc, roof = 'flat', rc, rm = 11, pitch = .42, over = .45; const dwell = c === 8 || (c === 12 && A < 150), low = h < 8.5, real = b.r && b.r[0] + b.r[1] + b.r[2] > 0 ? b.r : null, hue = real ? kind(real) : -1, t = R(30), old = yr && yr < 1968, mid = yr >= 1968 && yr < 1988;
+  if (c === 7 || (f >= 6 && c !== 9 && c !== 4 && c !== 0)) { wall = 2; wc = pick(PAL.apt, rnd(Math.round(p[0][0] / 180 + ox) * 7 + 5)); }
   else if (c === 9) { wall = 3; wc = pick(PAL.fac, sd); roof = fill > .7 ? 'gable' : 'flat'; rc = pick(PAL.facr, R(2)); pitch = .16; over = .3; }
   else if (c === 10 || (c === 12 && A >= 150)) { wall = 3; wc = pick(PAL.fac, sd); roof = fill > .62 ? 'gable' : 'flat'; rc = pick(PAL.barn, R(2)); pitch = .24; over = .5; }
   else if (c === 0 && f >= 2) { wall = 4; wc = pick(PAL.sch, sd); rc = pick(PAL.flat, R(2) * .5 + .4); }
   else if (dwell || (c === 5 && f < 2) || (c === 6 && f < 3 && sd < .4) || (c === 11 && A < 120)) {
-    wall = 0; wc = pick(PAL.house, R(3)); const old = yr && yr < 1968, mid = yr >= 1968 && yr < 1988, unk = !yr;
-    if (low && fill > .60) { if (old || (unk && sd < .30) || c === 5) { roof = 'hipgable'; rc = pick(PAL.kiwa, R(4)); pitch = .52; over = .95; if (sd < .35 && old) { roof = 'gable'; rc = pick(PAL.slate, R(4)); over = .6; pitch = .38; } } else if (mid) { roof = sd < .52 ? 'gable' : sd < .72 ? 'hip' : 'flat'; rc = pick(sd < .25 ? PAL.slate : PAL.metal, R(4)); over = .6; pitch = .36; } else if (yr >= 2003) { roof = sd < .42 ? 'hip' : sd < .68 ? 'gable' : 'flat'; rc = pick(sd < .5 ? PAL.shingle : PAL.metal, R(4)); over = .55; pitch = .48; } else { roof = sd < .5 ? 'flat' : sd < .78 ? 'gable' : 'hip'; rc = pick(PAL.metal, R(4)); pitch = .36; } }
-    if (A < 45 && roof !== 'flat') { roof = 'gable'; pitch = .26; if (sd > .4) rc = pick(PAL.metal, R(4)); }
-    if (roof === 'flat') { rc = pick(PAL.flat, R(5)); if (R(6) < .5 && yr > 1975) { wall = 5; wc = pick(PAL.brick, R(3)); } }
-  } else { wall = f >= 2 || [1, 2, 3, 4, 6].includes(c) ? 1 : 0; wc = R(6) < .28 ? (wall = wall === 1 ? 6 : 5, pick(PAL.brick, R(3))) : pick(PAL.shop, R(3)); if (low && A < 220 && fill > .7 && R(7) < .42) { roof = 'gable'; rc = pick(PAL.metal, R(4)); pitch = .25; over = .3; } else rc = pick(PAL.flat, R(5)); if (c === 3 && f > 1) wc = pick(PAL.apt, R(3)); }
-  if (A > 900 && roof !== 'flat' && wall !== 3) roof = 'flat', rc = pick(PAL.flat, R(5));
-  if (!rc || rc === hex0) rc = pick(PAL.flat, .45 + R(5) * .4);
+    wall = 0; wc = pick(PAL.house, R(3));
+    if (low && fill > .60) {
+      if (hue === 4 || (hue < 0 && (old || sd < .3)) || c === 5) { if (c === 5 || (yr ? yr < 1992 : sd < .72)) { roof = 'hipgable'; rm = 12; rc = pick(PAL.kiwa, R(4)); pitch = .52; over = .95; } else { roof = t < .6 ? 'hip' : 'gable'; rm = 14; rc = pick(PAL.shingle, R(4)); over = .55; pitch = .48; } }
+      else if (hue === 1 || hue === 3 || (hue === 2 && f < 2 && t < .55)) { if (yr < 1990 && t < .5) { roof = t < .3 ? 'hipgable' : 'gable'; rm = 12; pitch = .45; over = .75; } else { roof = t < .75 ? 'gable' : 'hip'; pitch = .34; over = .55; } }
+      else if (hue === 0 && (old || mid || !yr) && f < 2 && t < .55) { roof = 'gable'; rm = 13; rc = pick(PAL.slate, R(4)); over = .6; pitch = .36; }
+      else if (hue === 5 && t < .5) { roof = 'gable'; pitch = .28; }
+      else if (hue < 0 && t < .5) { roof = t < .3 ? 'gable' : 'hip'; rc = pick(PAL.metal, R(4)); pitch = .36; }
+    }
+    if (A < 45 && roof !== 'flat') { roof = 'gable'; pitch = .26; if (sd > .4) rm = 11; }
+    if (roof === 'flat') { rc = pick(PAL.flat, R(5)); if (R(6) < .5 && (!yr || yr > 1975)) { wall = 5; wc = pick(PAL.brick, R(3)); } }
+  } else {
+    wall = f >= 2 || [1, 2, 3, 4, 6].includes(c) ? 1 : 0; wc = R(6) < .28 ? (wall = wall === 1 ? 6 : 5, pick(PAL.brick, R(3))) : pick(PAL.shop, R(3)); if (c === 3 && f > 1) wc = pick(PAL.apt, R(3));
+    if (fill > .7 && (hue === 1 || hue === 3 ? A < 600 && h < 13 : low && A < 260 && t < (hue === 4 ? .5 : hue === 5 ? .4 : hue < 0 ? .4 : .12))) { roof = 'gable'; rc = pick(PAL.metal, R(4)); pitch = .22; over = .3; }
+  }
+  if (A > 900 && roof !== 'flat' && wall !== 3) roof = 'flat'; if (real) rc = real; else if (!rc) rc = pick(PAL.flat, .45 + R(5) * .4);
   const flat = roof === 'flat', par = flat && (f > 1 || A > 90) ? (wall === 2 ? 1.2 : .75) : 0, wt = top + par;
   // 벽
   for (let i = 0; i < n; i++) { const a = p[i], q = p[(i + 1) % n], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < .15) continue; const bay = wall === 3 ? l / 6 : l < 2.2 ? 0 : Math.max(1, Math.round(l / (wall === 2 ? 3.9 : wall === 4 ? 3 : 3.1))); let m = wall; if (wall === 2 && o && l < Math.min(o.B * 1.15, 17) && l < o.L * .72) m = 7;
@@ -48,7 +57,7 @@ function build(b, ox, oy, oz, near) {
     if (near && o && o.B > 5 && f >= 2 && f < 6 && R(10) < .6) { const cx = o.L * (.3 + .4 * R(11)), cz = o.B * (.3 + .4 * R(12)); cyl(o.at(cx, cz), .85, top + .5, top + 2.1, R(13) < .55 ? hex('#e0b23a') : hex('#3b78b0'), id); }
     if (near && wall === 2 && f >= 10) { for (let i = 0; i < 3; i++) box(o, o.L * (.2 + .3 * i) - .5, o.B * .5 - .5, o.L * (.2 + .3 * i) + .5, o.B * .5 + .5, top + 2.7, top + 3.6, hex('#b9b9b6'), 9, id); }
   } else if (o) {
-    const ov = near ? over : over * .5, B = o.B, L = o.L, rh = B / 2 * pitch * (roof === 'hipgable' ? 1.05 : 1), m = rc && PAL.kiwa.includes(rc) ? 12 : PAL.slate.includes(rc) ? 13 : 11, z0 = -ov, z1 = B + ov, x0 = -ov, x1 = L + ov, dy = -ov * pitch * .8, H = (s, t, y) => { const q = o.at(s, t); return [q[0], y, q[1]]; };
+    const ov = near ? over : over * .5, B = o.B, L = o.L, rh = B / 2 * pitch * (roof === 'hipgable' ? 1.05 : 1), m = rm, z0 = -ov, z1 = B + ov, x0 = -ov, x1 = L + ov, dy = -ov * pitch * .8, H = (s, t, y) => { const q = o.at(s, t); return [q[0], y, q[1]]; };
     const hipd = roof === 'hip' ? B / 2 : roof === 'hipgable' ? B * .30 : 0;
     const yE = top + dy, yR = top + rh;
     if (roof === 'gable') { // 맞배
@@ -66,7 +75,7 @@ function build(b, ox, oy, oz, near) {
     if (near && wall === 0 && c === 8 && R(14) < .35) { const s = o.L * (.3 + .3 * R(15)); box(o, s, -2.0, s + 3.4, 0, base, base + 2.3, hex('#c9c4b8'), 9, id); }
   }
   // 담장: 옛 기와집은 돌담에 기와, 나머지는 시멘트 블록담
-  if (near && b.w) { const kiwa = rc && PAL.kiwa.includes(rc), hh = kiwa ? 1.35 : 1.45 + .35 * R(40), wcx = kiwa ? hex('#9a8a72') : pick([hex('#a9a69e'), hex('#b9b2a2'), hex('#c9c2b0'), hex('#8f8d88'), hex('#8d6b5b')], R(41)), cap = kiwa ? hex('#4a4d50') : wcx.map(v => v * .82), th = kiwa ? .2 : .09, ch = kiwa ? .16 : .06, co = kiwa ? .16 : .05; for (const [x0, z0, x1, z1, h0, h1] of b.w) { const l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l * th, nz = (x1 - x0) / l * th, X0 = x0 - ox, Z0 = z0 - oz, X1 = x1 - ox, Z1 = z1 - oz, g0 = h0 - oy, g1 = h1 - oy, F = (e, s, y, k = 1) => e ? [X1 + nx * s * k, y + g1, Z1 + nz * s * k] : [X0 + nx * s * k, y + g0, Z0 + nz * s * k], k2 = 1 + co / th; quad(F(0, 1, -.4), F(1, 1, -.4), F(1, 1, hh), F(0, 1, hh), [0, 0, l, hh], wcx, 16, id); quad(F(1, -1, -.4), F(0, -1, -.4), F(0, -1, hh), F(1, -1, hh), [0, 0, l, hh], wcx, 16, id); quad(F(0, 1, hh, k2), F(1, 1, hh, k2), F(1, 0, hh + ch), F(0, 0, hh + ch), [0, 0, l, .4], cap, kiwa ? 12 : 9, id); quad(F(1, -1, hh, k2), F(0, -1, hh, k2), F(0, 0, hh + ch), F(1, 0, hh + ch), [0, 0, l, .4], cap, kiwa ? 12 : 9, id); quad(F(0, -1, hh), F(0, 1, hh), F(0, 1, -.4), F(0, -1, -.4), [0, 0, 1, 1], wcx, 16, id); quad(F(1, 1, hh), F(1, -1, hh), F(1, -1, -.4), F(1, 1, -.4), [0, 0, 1, 1], wcx, 16, id); } }
+  if (near && b.w) { const kiwa = rm === 12 && hue === 4, hh = kiwa ? 1.35 : 1.45 + .35 * R(40), wcx = kiwa ? hex('#9a8a72') : pick([hex('#a9a69e'), hex('#b9b2a2'), hex('#c9c2b0'), hex('#8f8d88'), hex('#8d6b5b')], R(41)), cap = kiwa ? hex('#4a4d50') : wcx.map(v => v * .82), th = kiwa ? .2 : .09, ch = kiwa ? .16 : .06, co = kiwa ? .16 : .05; for (const [x0, z0, x1, z1, h0, h1] of b.w) { const l = Math.hypot(x1 - x0, z1 - z0) || 1, nx = -(z1 - z0) / l * th, nz = (x1 - x0) / l * th, X0 = x0 - ox, Z0 = z0 - oz, X1 = x1 - ox, Z1 = z1 - oz, g0 = h0 - oy, g1 = h1 - oy, F = (e, s, y, k = 1) => e ? [X1 + nx * s * k, y + g1, Z1 + nz * s * k] : [X0 + nx * s * k, y + g0, Z0 + nz * s * k], k2 = 1 + co / th; quad(F(0, 1, -.4), F(1, 1, -.4), F(1, 1, hh), F(0, 1, hh), [0, 0, l, hh], wcx, 16, id); quad(F(1, -1, -.4), F(0, -1, -.4), F(0, -1, hh), F(1, -1, hh), [0, 0, l, hh], wcx, 16, id); quad(F(0, 1, hh, k2), F(1, 1, hh, k2), F(1, 0, hh + ch), F(0, 0, hh + ch), [0, 0, l, .4], cap, kiwa ? 12 : 9, id); quad(F(1, -1, hh, k2), F(0, -1, hh, k2), F(0, 0, hh + ch), F(1, 0, hh + ch), [0, 0, l, .4], cap, kiwa ? 12 : 9, id); quad(F(0, -1, hh), F(0, 1, hh), F(0, 1, -.4), F(0, -1, -.4), [0, 0, 1, 1], wcx, 16, id); quad(F(1, 1, hh), F(1, -1, hh), F(1, -1, -.4), F(1, 1, -.4), [0, 0, 1, 1], wcx, 16, id); } }
   // 에어컨 바깥기와 물홈통, 현관 처마
   if (near && c !== 9 && c !== 10 && A > 30) for (let i = 0, e = 0; i < n && e < (f > 2 ? 5 : 2); i++) { const a = p[i], q = p[(i + 1) % n], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < 3.4) continue; const ux = (q[0] - a[0]) / l, uz = (q[1] - a[1]) / l, ob2 = { at: (s, t) => [a[0] + ux * s + uz * t, a[1] + uz * s - ux * t] }; { const pc = R(60 + i) < .5 ? hex('#8c8a84') : hex('#d6d2c8'); box(ob2, .12, -.02, .2, .1, base - .4, wt - .1, pc, 9, id); }
     const k = wall === 2 ? 0 : Math.min(f, 4); for (let j = 0; j < k; j++) { if (R(70 + i * 5 + j) > .34) continue; const nb = Math.max(1, Math.round(l / 3.1)), bx = Math.floor(R(90 + i + j * 3) * nb), s = l * (bx + 1) / nb - .42; if (s < .5 || s > l - .45) continue; const y1 = base + j * fh + (j ? .35 : .05); box(ob2, s - .42, 0, s + .42, .36, y1, y1 + .62, hex('#dcdad3'), 9, id); quad([...((v) => [v[0], y1 + .08, v[1]])(ob2.at(s - .30, .365))], [...((v) => [v[0], y1 + .08, v[1]])(ob2.at(s + .16, .365))], [...((v) => [v[0], y1 + .54, v[1]])(ob2.at(s + .16, .365))], [...((v) => [v[0], y1 + .54, v[1]])(ob2.at(s - .30, .365))], [0, 0, 1, 1], hex('#4a4c4e'), 9, id); e++; } }
@@ -74,7 +83,6 @@ function build(b, ox, oy, oz, near) {
   // 가게 간판띠
   if (near && (c === 1 || c === 2 || c === 6) && f < 6) { let bi = -1, bl = 0; for (let i = 0; i < n; i++) { const a = p[i], q = p[(i + 1) % n], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l > bl) bl = l, bi = i; } const k = Math.max(1, Math.round(bl / 5.5)); for (let e = 0; e < Math.min(n, 2); e++) { const i = (bi + e) % n, a = p[i], q = p[(i + 1) % n], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < 3) continue; const ux = (q[0] - a[0]) / l, uz = (q[1] - a[1]) / l, nx = uz, nz = -ux, m = Math.max(1, Math.round(l / 5.5)); for (let j = 0; j < m; j++) { const s0 = l * j / m + .12, s1 = l * (j + 1) / m - .12, yy = base + Math.min(fh, 3.4) - .55, col = pick(PAL.sign, R(20 + j + e * 9)), g = (s, d, y) => [a[0] + ux * s + nx * d, y, a[1] + uz * s + nz * d]; quad(g(s1, .22, yy), g(s0, .22, yy), g(s0, .22, yy + .75), g(s1, .22, yy + .75), [0, 0, 1, 1], col, 15, id); quad(g(s1, 0, yy + .75), g(s1, .22, yy + .75), g(s0, .22, yy + .75), g(s0, 0, yy + .75), [0, 0, 1, 1], col, 9, id); } } }
 }
-const hex0 = [0, 0, 0];
 function cyl(c, r, y0, y1, col, id) { const m = 9; for (let i = 0; i < m; i++) { const a = i / m * 6.2832, b = (i + 1) / m * 6.2832, p = [c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r], q = [c[0] + Math.cos(b) * r, c[1] + Math.sin(b) * r]; quad([q[0], y0, q[1]], [p[0], y0, p[1]], [p[0], y1, p[1]], [q[0], y1, q[1]], [0, 0, 1, 1], col, 9, id); tri([c[0], y1 + .2, c[1]], [q[0], y1, q[1]], [p[0], y1, p[1]], [0, 0, 0, 0, 0, 0], col, 9, id); } }
 onmessage = e => {
   const { job, near, ox, oy, oz, list } = e.data; P = []; N = []; T = []; C = []; D = []; I = []; nv = 0; for (const b of list) build(b, ox, oy, oz, near);
