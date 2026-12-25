@@ -9,7 +9,7 @@ import { Buildings, loadBld, B, BU } from './buildings.js';
 import { buildLandmarks, PLACES } from './landmarks.js';
 import { Life } from './life.js';
 import { Grass } from './grass.js';
-import { Clutter, Vinyl } from './clutter.js';
+import { Clutter, Vinyl, site } from './clutter.js';
 export { THREE, U, ter, B, BU, DEC, theme, PLACES, roads, env };
 const P = new URLSearchParams(location.search); let store = {}; try { store = JSON.parse(localStorage.getItem('namwon3d') || '{}'); } catch (e) { }
 export const save = o => { Object.assign(store, o); try { localStorage.setItem('namwon3d', JSON.stringify(store)); } catch (e) { } }; export const saved = store;
@@ -75,3 +75,4 @@ export const project = (x, y, z, o) => { const v = o.set(x, y, z).applyMatrix4(p
 export function rayAt(px, py) { const v = new THREE.Vector3(px / innerWidth * 2 - 1, 1 - py / innerHeight * 2, .5).unproject(cam).sub(cam.position).normalize(); return v; }
 
 export const vinyl = (P, f) => vin.hide(P, f);
+export const sited = f => { site.f = f; clut.x = 1e9; trees.clear(f); sh.dirty = 2; }; // 시설 자리의 전봇대, 가로수, 차를 비운다
