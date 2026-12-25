@@ -2,7 +2,7 @@
 import { ter } from './core.js';
 const CELL = 3, LONG = 120, sets = [], cars = [], key = (x, z) => (Math.floor(x / CELL) + 20000) * 40000 + Math.floor(z / CELL) + 20000;
 let F = null; // 시설 자리인지 묻는 셈
-export const cuttable = (m, flag) => sets.push({ m, flag, T: null, cut: false, off: new Set(), id: new Map() });
+export const cuttable = (m, ...one) => sets.push({ m, one, T: null, cut: false, off: new Set(), id: new Map() });
 export const cuttableCars = m => cars.push(m);
 // 삼각형마다 가운데 자리를 적고, 키가 큰 칸끼리 이어진 덩이를 건물 하나로 본다
 function make(s) {
@@ -22,7 +22,7 @@ export function cutOut(f, L, solid) {
     const hit = !!f && s.m.some(e => { const b = e.geometry.boundingSphere, M = e.matrixWorld.elements, x = M[0] * b.center.x + M[8] * b.center.z + M[12], z = M[2] * b.center.x + M[10] * b.center.z + M[14]; return L.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + b.radius); });
     s.off.clear(); if (!hit && !s.cut) continue; if (hit && !s.T) make(s); if (hit) for (const t of s.T) for (let i = 0; i < t.G.length; i++) if (t.G[i] && !s.off.has(t.G[i]) && f(t.X[i], t.Z[i], 0)) s.off.add(t.G[i]);
     s.cut = false; s.m.forEach((e, k) => { const t = s.T[k], ix = e.geometry.index, A = ix.array; let n = 0; for (let i = 0; i < t.G.length; i++) { if (hit && (t.G[i] ? s.off.has(t.G[i]) : f(t.X[i], t.Z[i], 0))) continue; A[n++] = t.I[i * 3]; A[n++] = t.I[i * 3 + 1]; A[n++] = t.I[i * 3 + 2]; } if (n < A.length) s.cut = true; ix.needsUpdate = true; e.geometry.setDrawRange(0, n); });
-    if (s.flag) s.flag.visible = !cutAt(s.flag.position.x, s.flag.position.z);
+    for (const e of s.one) e.visible = !cutAt(e.position.x, e.position.z); // 깃발이나 간판처럼 따로 그린 것
   }
   for (const e of cars) { const a = e.geometry.attributes.ia.array, b = e.geometry.attributes.ib; for (let i = 0; i < b.count; i++) b.array[i * 4 + 3] = f && f(a[i * 4], a[i * 4 + 2], 1) ? 0 : 1; b.needsUpdate = true; }
   for (const o of solid) { if (!f || !L.some(p => Math.hypot(p[0] - o.x, p[1] - o.z) < p[2] + o.r)) { o.off = false; continue; } if (!o.pts) { o.pts = []; const st = Math.max(.8, o.r / 24); for (let a = -o.r; a <= o.r; a += st) for (let b = -o.r; b <= o.r; b += st) if (o.hit(o.x + a, o.z + b, 0)) o.pts.push([o.x + a, o.z + b]); } o.off = o.pts.some(p => cutAt(p[0], p[1])); }

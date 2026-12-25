@@ -17,7 +17,7 @@ const VS = `in vec3 position;in float bl;uniform vec4 uG;uniform highp sampler2D
   float wi=(noi(p*.012+uTime*vec2(.045,.02)).r-.35)*.75+(noi(p*.09+uTime*.07).g-.5)*.4;
   float wid=max(w,distance(g,uCam)*.00085)*(crop>.5?1.:1.1);vec3 q=g;q.xz+=d*(.05+.11*hash(c+bl*3.1))*(crop>.5?.9:1.6)*(bl/6.+.3)+d*lean*H*.7+vec2(.8,.45)*wi*t*t*H*.55;vec2 sd=vec2(-d.y,d.x);vec2 toC=normalize(uCam.xz-g.xz);sd=normalize(mix(sd,vec2(-toC.y,toC.x)*sign(dot(sd,vec2(-toC.y,toC.x))+1e-4),.55));q.xz+=sd*position.x*wid;q.y+=t*H*(1.-.18*lean);
   wp=q;vt=t;vc=mix(a,b,t*t*.75+.25*t)*(lawn?.9+.2*hash(c+bl*7.):.75+.5*hash(c+bl*7.));vec3 N=normalize(textureLod(uNrm,wuv(p),0.).xyz*2.-1.);vn=normalize(vec3(d.x*.35,1.,d.y*.35));gl_Position=projectionMatrix*viewMatrix*vec4(q,1.);}`;
-const FS = `in vec3 wp;in vec3 vc;in float vt;in float vo;in vec3 vn;void main(){float sh=shadow(wp,vec3(0.,1.,0.));vec3 V=normalize(uCam-wp);vec3 c=mix(vc,vec3(.72,.75,.8),snowAt(wp.y)*vt*.7);vec3 L=lit(c,normalize(vn),sh,vo+(1.-vo)*vt);L+=c*uSunC*sh*vt*(.18+.75*pow(max(dot(-V,uSun),0.),4.));o0=vec4(air(L,wp),1.);}`;
+const FS = `in vec3 wp;in vec3 vc;in float vt;in float vo;in vec3 vn;void main(){float sh=shadow(wp,vec3(0.,1.,0.));vec3 V=normalize(uCam-wp);vec3 c=mix(vc,vec3(.72,.75,.8),snowAt(wp.y)*vt*.7);vec3 L=lit(c,normalize(vn),sh,vo+(1.-vo)*vt);L+=c*uSunC*sh*vt*(.18+.75*pow(max(dot(-V,uSun),0.),4.));o0=vec4(air(L,wp),0.);}`; // 투명도 0은 '풀'이라는 표시다: 구석 그늘을 잴 때 땅처럼 다룬다
 export class Grass {
   constructor(scene, q) {
     this.ok = q.id !== 'low'; if (!this.ok) return; const hi = q.id === 'high', B = hi ? 7 : 5, n = hi ? 260 : 150, sp = hi ? .36 : .42; const P = [], L = [], I = [];

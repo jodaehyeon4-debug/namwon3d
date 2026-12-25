@@ -32,6 +32,9 @@
 
 서문로터리는 2026년 12월 말까지 고치는 중이라 바뀐 모양은 담지 않았습니다. 섬 안의 나무와 꽃은 소지사거리 소나무 말고는 어림입니다.
 
+## 덕과초등학교
+`js/deokgwa.js`에 본관, 체육관, 운동장, 주차장, 유치원과 놀이터를 치수대로 지었습니다. 본관은 1층 평면도와 사진, 주차장과 놀이터는 사진과 위성사진에서 잰 어림값입니다. 세워 둔 차와 자전거는 꾸며 넣은 것이고 사람은 넣지 않았습니다.
+
 ## 자료 출처
 국토교통부 V-World(건물), 행정안전부 주민등록 인구(2026-10-31), Copernicus DEM GLO-30(© DLR/Airbus), Copernicus Sentinel-2(2017~2026년 사진 91장), ESA WorldCover, Meta/WRI 나무 높이, © OpenStreetMap contributors, Overture Maps. 글꼴 Pretendard(SIL OFL 1.1), 아이콘 Lucide(ISC), three.js(MIT).
 
